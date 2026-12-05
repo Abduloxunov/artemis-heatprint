@@ -32,7 +32,10 @@
     node.addEventListener("mouseleave", () => { tooltip().style.display = "none"; });
   }
 
+  function hideTip() { if (tip) tip.style.display = "none"; }
+
   function frame(container, opt) {
+    hideTip();  // a redraw under the pointer would otherwise leave the tooltip stuck
     container.innerHTML = "";
     const W = opt.width || container.clientWidth || 380, H = opt.height || 220;
     const m = Object.assign({ l: 44, r: 12, t: 10, b: 34 }, opt.margin || {});
@@ -112,5 +115,5 @@
     container.appendChild(d);
   }
 
-  root.HPCharts = { line, scatter, bars, niceTicks };
+  root.HPCharts = { line, scatter, bars, niceTicks, hideTip };
 })(window);

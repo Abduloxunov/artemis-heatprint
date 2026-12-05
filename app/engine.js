@@ -63,6 +63,45 @@
     return s[lo] + (s[hi] - s[lo]) * (pos - lo);
   }
 
+  /* Neighbour cells of a site within the last spill band: [{i, d, s}], s = spill value at d.
+     Each site cell stamps a disk of radius maxD, so the cost is cells x disk, whatever the shape.
+     Cached per cells array, because it does not depend on the plan. */
+  const NEIGH_CACHE = new WeakMap();
+  function neighbours(cells, spill, nx, ny, dx) {
+    const hit = NEIGH_CACHE.get(cells);
+    if (hit && hit.spill === spill) return hit.list;
+    const maxD = spill.edges_m[spill.edges_m.length - 1], rad = Math.floor(maxD / dx);
+    let r0 = ny, r1 = -1, c0 = nx, c1 = -1;
+    for (const i of cells) { const r = Math.floor(i / nx), c = i % nx; r0 = Math.min(r0, r); r1 = Math.max(r1, r); c0 = Math.min(c0, c); c1 = Math.max(c1, c); }
+    const R0 = Math.max(0, r0 - rad), R1 = Math.min(ny - 1, r1 + rad), C0 = Math.max(0, c0 - rad), C1 = Math.min(nx - 1, c1 + rad);
+    const W = C1 - C0 + 1, best = new Float64Array((R1 - R0 + 1) * W).fill(Infinity);
+    const lim = (maxD / dx) ** 2;
+    for (const i of cells) {
+      const r = Math.floor(i / nx), c = i % nx;
+      for (let dr = -rad; dr <= rad; dr++) {
+        const rr = r + dr;
+        if (rr < R0 || rr > R1) continue;
+        for (let dc = -rad; dc <= rad; dc++) {
+          const cc = c + dc, d2 = dr * dr + dc * dc;
+          if (cc < C0 || cc > C1 || d2 > lim) continue;
+          const k = (rr - R0) * W + (cc - C0);
+          if (d2 < best[k]) best[k] = d2;
+        }
+      }
+    }
+    const inP = new Set(cells), list = [];
+    for (let k = 0; k < best.length; k++) {
+      if (!isFinite(best[k])) continue;
+      const i = (R0 + Math.floor(k / W)) * nx + C0 + (k % W);
+      if (inP.has(i)) continue;
+      const d = Math.sqrt(best[k]) * dx;
+      if (d > maxD) continue;
+      list.push({ i, d, s: spillAt(d, spill.edges_m, spill.c) });
+    }
+    NEIGH_CACHE.set(cells, { spill, list });
+    return list;
+  }
+
   /* cells: indices (row*nx+col) of project cells; fracAt(i) -> [5 shares]; popAt(i) -> residents;
      g: {class: share}; model: {price, priceDraws, spill:{edges_m, c, ref_c}}; nx, ny, dx. */
   function receipt(cells, fracAt, popAt, g, model, nx, ny, dx) {
@@ -75,28 +114,13 @@
     const onsite = cellDelta.reduce((s, v) => s + v, 0) / cells.length;
     const out = { cells: cells.length, area_ha: +(cells.length * dx * dx / 1e4).toFixed(2), onsite_c: onsite, cellDelta };
     if (model.priceDraws && model.priceDraws.length) {
-      const dm = model.priceDraws.map(pd => change.reduce((s, ch) => s + ch.reduce((t, v, k) => t + pd[k] * v, 0), 0) / cells.length);
+      // linear in the shares: the mean change per class is enough for every draw
+      const mc = RC.map((_, k) => change.reduce((s, ch) => s + ch[k], 0) / cells.length);
+      const dm = model.priceDraws.map(pd => mc.reduce((s, v, k) => s + pd[k] * v, 0));
       out.onsite_lo_c = percentile(dm, 0.05);
       out.onsite_hi_c = percentile(dm, 0.95);
     }
-    // neighbours within the last spill band
-    const inP = new Set(cells), maxD = model.spill.edges_m[model.spill.edges_m.length - 1];
-    const rad = Math.ceil(maxD / dx);
-    let r0 = ny, r1 = -1, c0 = nx, c1 = -1;
-    for (const i of cells) { const r = Math.floor(i / nx), c = i % nx; r0 = Math.min(r0, r); r1 = Math.max(r1, r); c0 = Math.min(c0, c); c1 = Math.max(c1, c); }
-    const pr = cells.map(i => [Math.floor(i / nx), i % nx]);
-    const neigh = [];
-    for (let r = Math.max(0, r0 - rad); r <= Math.min(ny - 1, r1 + rad); r++) {
-      for (let c = Math.max(0, c0 - rad); c <= Math.min(nx - 1, c1 + rad); c++) {
-        const i = r * nx + c;
-        if (inP.has(i)) continue;
-        let best = Infinity;
-        for (const [rr, cc] of pr) { const d2 = (rr - r) ** 2 + (cc - c) ** 2; if (d2 < best) best = d2; }
-        const d = Math.sqrt(best) * dx;
-        if (d > maxD) continue;
-        neigh.push({ i, d, delta: spillAt(d, model.spill.edges_m, model.spill.c) * onsite / model.spill.ref_c });
-      }
-    }
+    const neigh = neighbours(cells, model.spill, nx, ny, dx).map(nb => ({ i: nb.i, d: nb.d, delta: nb.s * onsite / model.spill.ref_c }));
     out.near_c = NEAR_BANDS.map(([lo, hi]) => {
       const v = neigh.filter(nb => nb.d > lo && nb.d <= hi);
       return v.length ? v.reduce((s, nb) => s + nb.delta, 0) / v.length : 0;

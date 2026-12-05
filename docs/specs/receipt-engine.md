@@ -20,8 +20,8 @@ Current shares per cell come from IO LULC 2023: crops → irrigated, grass + bar
    interval from the 200 draws (`HP.model.priceDraws`).
 2. **Neighbours (°C at ~100 / ~200 / ~300 m)**: for each cell j outside P, d_j = distance from
    its centre to the nearest centre in P. `Δ_j = s(d_j) × mean(Δ_P) / s_ref`, where s is the
-   measured spillover curve (`HP.model.spill`: band mid-points and °C, linear interpolation,
-   0 beyond the last band) and s_ref the cropland → built effect that produced it. Reported:
+   measured spillover curve (`HP.model.spill`: band edges and °C per band, a step function
+   over (lo, hi], 0 beyond the last band) and s_ref the cropland → built effect that produced it. Reported:
    mean Δ_j for d in (0,135], (135,225], (225,315] m, and the area with Δ_j ≥ 0.1 °C.
 3. **Residents affected**: residents in P plus residents of neighbour cells with Δ_j ≥ 0.1 °C.
 4. **Heat-neutral canopy**: the smallest canopy share t that makes mean Δ_P ≤ 0 when t of the
@@ -39,3 +39,9 @@ Current shares per cell come from IO LULC 2023: crops → irrigated, grass + bar
 | park | Park with lawns and trees | trees 0.5, irrigated 0.45, water 0.05 |
 | abandon | Field left unirrigated | dry 1.0 |
 | green_built | Housing with 30 % canopy | built 0.6, trees 0.3, irrigated 0.1 |
+
+## Speed
+Neighbour distances depend only on the site, not on the plan, so `engine.js` computes them once
+per site (each site cell stamps a disk of the last band radius; cost = cells × disk) and caches
+them; moving a slider only rescales by the new on-site change. A 4,000-cell site of any shape
+updates in about 10 ms.

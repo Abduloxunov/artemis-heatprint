@@ -110,7 +110,7 @@
   }
 
   // ------------------------------------------------------------------ map
-  const map = L.map("map", { zoomControl: false, minZoom: 9, maxZoom: 18, preferCanvas: true });
+  const map = L.map("map", { zoomControl: false, minZoom: 9, maxZoom: 18, preferCanvas: true, keyboard: false });
   L.control.zoom({ position: "topleft" }).addTo(map);
   for (const [name, z] of [["rasters", 300], ["shapes", 410], ["cells", 420], ["labels", 640]]) map.createPane(name).style.zIndex = z;
   map.getPane("labels").style.pointerEvents = "none";
@@ -317,7 +317,7 @@
         $("#m-factors-note").innerHTML = `${int((fm[0] || {}).n_cells)} cells of 90 m. ${fm.map(m => `${esc(m.model)}: cross-validated R² ${num(m.cv_r2, 2)}`).join("; ")}
           (${esc((fm[0] || {}).cv || "")}). Once vegetation is known, built-up share adds little: its effect runs mostly through the greenery it replaces.`;
       }
-      if (name === "stability" && MODEL.stability) {
+      if (name === "stability" && MODEL.stability && MODEL.stability.length) {
         const st = MODEL.stability;
         CH.line($("#m-stability"), {
           x: [st[0].year, st[st.length - 1].year], y: [0, 1], yTicks: [0, 0.25, 0.5, 0.75, 1], yFmt: v => pct(v), height: 200,
@@ -571,7 +571,10 @@
       this.card();
     },
 
-    setShares(sh) { for (const k of RC) this.share[k] = sh[k] || 0; },
+    setShares(sh) {
+      const tot = RC.reduce((s, k) => s + (sh[k] || 0), 0);
+      for (const k of RC) this.share[k] = tot > 0 ? (sh[k] || 0) / tot : k === "built" ? 1 : 0;
+    },
     moveShare(k, v) {  // set one class, rescale the others so the plan still sums to 100 %
       const others = RC.filter(c => c !== k);
       const rest = others.reduce((s, c) => s + this.share[c], 0);
@@ -630,7 +633,12 @@
       if (this.pts.length < 3) { this.help("Add at least three corners first."); return; }
       const ll = this.pts.map(p => [p.lat, p.lng]);
       const cells = E.cellsInPolygon(ll, G).filter(hasLand);
-      if (!cells.length) { this.help("The site is smaller than one 90 m cell. Draw a larger one."); return; }
+      if (!cells.length) {
+        const inside = ll.some(([la, lo]) => E.cellAt(la, lo, G) >= 0);
+        this.help(inside ? "The site is smaller than one 90 m cell. Draw a larger one."
+          : "That site is outside the study area (Tashkent + 1 km). Draw it inside the city.");
+        return;
+      }
       if (cells.length > MAX_CELLS) {
         this.help(`That covers ${int(cells.length * G.dx * G.dx / 1e4)} ha. The receipt is for projects up to ${int(MAX_CELLS * G.dx * G.dx / 1e4)} ha; draw a smaller site.`);
         return;
@@ -683,7 +691,8 @@
       this.polys = new Map();
       this.cells = cells;
       this.meanF = RC.map((_, k) => cells.reduce((s, i) => s + D.frac[k * N + i], 0) / cells.length / 200);
-      this.R = E.receipt(cells, fracAt, popAt, this.share, ENGINE_MODEL, G.nx, G.ny, G.dx);
+      this.R = this.compute();
+      if (!this.R) { this.cells = []; this.closed = false; return; }
       const style = { pane: "cells", stroke: false, fillOpacity: 0, interactive: false };
       for (const nb of this.R.neighbours) this.polys.set(nb.i, L.polygon(E.cellCorners(nb.i, G), style).addTo(this.cellLayer));
       for (const i of cells) this.polys.set(i, L.polygon(E.cellCorners(i, G), style).addTo(this.cellLayer));
@@ -694,13 +703,23 @@
     },
 
     // receipt
+    compute() {
+      try {
+        return E.receipt(this.cells, fracAt, popAt, this.share, ENGINE_MODEL, G.nx, G.ny, G.dx);
+      } catch (err) {
+        this.help("Could not compute the receipt: " + err.message);
+        return null;
+      }
+    },
     schedule() {
       if (this.raf) return;
       this.raf = requestAnimationFrame(() => { this.raf = 0; this.update(); });
     },
     update() {
       if (!this.cells.length) { this.card(); return; }
-      const R = this.R = E.receipt(this.cells, fracAt, popAt, this.share, ENGINE_MODEL, G.nx, G.ny, G.dx);
+      const R = this.compute();
+      if (!R) return;
+      this.R = R;
       this.cells.forEach((i, j) => { const pl = this.polys.get(i); if (pl) pl.setStyle({ fillColor: receiptColor(R.cellDelta[j]), fillOpacity: 0.85 }); });
       for (const nb of R.neighbours) {
         const pl = this.polys.get(nb.i);
@@ -985,6 +1004,7 @@
     if (!SCREENS[name]) name = "map";
     if (current === name) return;
     if (current) SCREENS[current].leave();
+    CH.hideTip();
     current = name;
     $$("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.screen === name));
     $$("#panel > section").forEach(s => { s.hidden = s.dataset.screen !== name; });
@@ -1009,7 +1029,10 @@
   document.addEventListener("keydown", e => {
     const t = e.target;
     if (t.closest && t.closest("input, select, textarea")) return;
-    if (t.closest && t.closest("button") && (e.key === " " || e.key === "Enter")) return;
+    if (t.closest && t.closest("button") && (e.key === " " || e.key === "Enter")) {
+      if (!(current === "time" && e.key === " " && t.id !== "t-play")) return;  // Space = play on the time machine
+      t.blur();
+    }
     const k = { 1: "map", 2: "time", 3: "receipt", 4: "proof" }[e.key];
     if (k) { go(k); return; }
     const s = SCREENS[current];
