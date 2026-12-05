@@ -14,8 +14,8 @@ list that a planner can use before anything is built.
 
 ![Heat Receipt for a 40 ha housing block on fields in New Tas| Name | Role |
 |---|---|
-| Xushnazarov Oybek | Team lead. Data pipeline, natural-experiment method, Heat Receipt engine, validation, web app |
-| Abdulokhunov Davlatyor | Repository setup and working rules, live demo deployment (GitHub Pages), demo testing |
+| Abdulokhunov Davlatyor | Team lead. Repository setup and working rules, live demo deployment (GitHub Pages), demo testing |
+| Xushnazarov Oybek | Data pipeline, natural-experiment method, Heat Receipt engine, validation, web app |
 | Tolibjonov Dilshodbek | Problem research and scope, first design document, data sources and benchmark review |
 
 We built HeatPrint together over the 24 hours: we picked the idea as a team, split the work
