@@ -371,7 +371,8 @@
 
     init() {
       const sites = HP.vectors.sites ? HP.vectors.sites.features.map(f => f.properties) : [];
-      const pick = (tr, n) => sites.filter(s => s.transition === tr).sort((a, b) => b.area_ha - a.area_ha).slice(0, n);
+      const inCity = s => !!districtAt(E.cellAt(s.lat, s.lon, G));  // stories inside the 13 districts
+      const pick = (tr, n) => sites.filter(s => s.transition === tr && inCity(s)).sort((a, b) => b.area_ha - a.area_ha).slice(0, n);
       this.stories = [...pick("crops->built", 3), ...pick("crops->water", 1), ...pick("crops->grass", 1)];
       const ev = (MODEL.eventStudy || []).filter(r => r.transition === "crops->built");
       $("#p-time").innerHTML = `
@@ -1085,6 +1086,7 @@
   TimeScreen.init();
   ReceiptScreen.init();
   ProofScreen.init();
+  const startHash = location.hash;  // before go() writes #map
   go(location.hash.slice(1) || "map");
   if (current !== "receipt") fitCity();
   // Until the user pans or zooms, keep the whole city in view when the window changes size
@@ -1102,7 +1104,7 @@
   About.init();
   let seen = false;
   try { seen = !!localStorage.getItem("heatprint-about-seen"); } catch (e) {}
-  if (!seen && !location.hash) About.open();  // first visit without a deep link: show how it works
+  if (!seen && !startHash) About.open();  // first visit without a deep link: show how it works
   loading.classList.add("done");
   window.HeatPrint = { go, map, screens: SCREENS };  // for the browser console
 })();
