@@ -254,7 +254,7 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | App Proof section 7: OSM benchmark zones (headline as-expected count, hot/cool means, dot plot, exceptions named, zones on the map with tooltips, click a dot to zoom) | An independent check of the heat map that a judge can recognise (bazaars, rail yards, parks, lakes); exceptions shown, not hidden | zone outlines on the Map screen (more clutter, map clicks would fight tooltips) | Oybek + Claude |
 | 2026-12-06 | Host the app on GitHub Pages: an Actions workflow publishes `outputs/app/` on pushes to main that touch it | Judges get a link instead of a clone; the app is already static with relative paths, so no code change | Pages from a branch folder (only `/` or `/docs`, and `/docs` holds the design docs); Netlify/Vercel (extra account) | Oybek + Claude |
 | 2026-12-06 | README prose and a 10-slide deck (`docs/HeatPrint_slides.pdf`) drafted from the code-freeze numbers; one app screenshot in `docs/screenshot_receipt.jpg` | The team asked for drafts in its own plain voice; every number was checked against `outputs/*.csv`; the deck shows the snapshot + NDVI baseline beating us on RMSE and names the benchmark exceptions | marketing-style deck; leaving README sections empty | Oybek + Claude |
-| 2026-12-06 | README and slide 10 list all three members with their roles | The work was shared across the team; the submission names everyone | listing one person only | Team |
+| 2026-12-06 | README and slide 10 list all three members with their roles (Davlatyor team lead) | The work was shared across the team; the submission names everyone | listing one person only | Team |
 
 ## 10. AI assistance log
 

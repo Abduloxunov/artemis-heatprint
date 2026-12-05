@@ -12,15 +12,20 @@ empty plots became parks, some land became ponds. Landsat measured each of those
 summer, before and after. Nobody read the results. We did, and turned them into a heat price
 list that a planner can use before anything is built.
 
-![Heat Receipt for a 40 ha housing block on fields in New Tas| Name | Role |
+![Heat Receipt for a 40 ha housing block on fields in New Tashkent](docs/screenshot_receipt.jpg)
+
+## 1. Team
+
+| Name | Role |
 |---|---|
 | Abdulokhunov Davlatyor | Team lead. Repository setup and working rules, live demo deployment (GitHub Pages), demo testing |
 | Xushnazarov Oybek | Data pipeline, natural-experiment method, Heat Receipt engine, validation, web app |
 | Tolibjonov Dilshodbek | Problem research and scope, first design document, data sources and benchmark review |
 
 We built HeatPrint together over the 24 hours: we picked the idea as a team, split the work
-above, and reviewed the results, the slides and the video together.and,
-and we took them from OpenStreetMap instead.
+above, and reviewed the results, the slides and the video together. The benchmark zones in
+section 6 come from OpenStreetMap tags and sizes, not from our map, so the test cannot be
+tuned to the result.
 
 ## 2. Problem and our solution
 
