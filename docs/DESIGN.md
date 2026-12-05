@@ -5,152 +5,148 @@ Decision log in the same commit. README.md explains how to run; this file explai
 the system is and why. Move sections longer than roughly one screen into docs/specs/
 and retain a summary and link here.
 
-Last updated: 2026-12-05 by Codex at Dilshodbek's request.
+Last updated: 2026-12-05 by Oybek (drafted with Claude Code).
 
-**Status: design proposal, not implemented.** The repository currently contains scaffolding.
-CoolTash is a working name from the team's ChatGPT discussion. Team name, role assignments,
-challenge requirements, data access and final implementation choices need team confirmation.
-No results, runtime, accuracy or cooling benefits have been demonstrated.
+**Status: chosen design + one pilot result.** The team chose HeatPrint on 2026-12-05.
+Only the pilot in section 4 has been run; every other result below is a plan, not a finding.
 
 ## 1. Goal and user
 
-- Proposed track: Uzspace Hackathon 2026, Challenge 3 — Urban Heat Islands (Tashkent).
-  Verify the official brief before treating any requirement or deadline as confirmed.
-- User: a municipal planner deciding where to investigate and prioritize cooling measures.
-- Questions: where is it hot, where is it repeatedly hot, what features are associated
-  with heat, which areas deserve attention, and which interventions could be suitable?
-- Core completion: reproducible LST maps, district summaries, persistent hotspots,
-  transparent priority scores, validation evidence and an interactive map.
-- Extension: a tool-calling assistant explains these outputs and proposes interventions.
-  Exact mandatory submission files must be reconciled with the official brief.
+- Track: Uzspace Hackathon 2026, Challenge 3 — Urban Heat Islands (Tashkent).
+- Working name: **HeatPrint** — the heat price of every land-use decision in Tashkent.
+- User: city planners and the construction/permit authority deciding on new projects;
+  greening programmes (Yashil Makon, 3-30-300 under Decree No. 206).
+- Question other teams answer: *where is it hot?* Our question: **how many degrees does
+  each decision cost, and how far does that heat reach?**
+- Idea: since 2017 Tashkent has changed thousands of places (cropland → housing,
+  bare land → parks). Landsat recorded the summer surface temperature before and after
+  each change. We treat these as natural experiments, measure the effect of each type of
+  change against unchanged "twin" cells, and turn the result into:
+  1. a **heat price list** (°C per transition type, with uncertainty) and a spillover
+     distance kernel;
+  2. a **Heat Receipt**: the user draws a planned project on the map and gets the expected
+     on-site and neighbourhood warming, residents affected, and the canopy needed within the
+     spillover radius to stay heat-neutral;
+  3. **proof**: predictions on real changed sites the model never saw, compared with what
+     the satellite measured.
+- Mandatory Challenge 3 deliverables are the base layer and come first (section 7).
+
+Pitch: *"For ten years Tashkent has been running heat experiments on itself. Nobody read
+the results. We did."*
 
 ## 2. Architecture
 
-Planned flow; module names are responsibilities, not existing files:
-
 ```
-data/ -> quality checks -> satellite + GIS processing -> validated outputs/
-                                                        |-> map/dashboard
-                                                        |-> analytical tools -> AI agent
+STAC (Planetary Computer) -> LST stack + QA mask -> per-scene anomaly -> summer composites
+land cover (IO LULC, Sentinel-2 NDVI) -> stable transitions 2017->2023
+            \___________________ 90 m analysis grid ___________________/
+                                   |
+          mandatory layers (hotspots, districts, factors, persistence) -> outputs/
+          natural-experiment engine (DiD, event study, spillover) -> price list + validation
+                                   |
+              static web app: map + time machine + Heat Receipt + proof view
 ```
 
-- Remote sensing: LST, quality masks, vegetation/built-up indicators, repeated hotspots.
-- GIS: boundaries, contextual layers, spatial joins, district summaries and validation.
-- UI: date/layer selection, district comparison, evidence inspection and downloads.
-- Agent: optional LangGraph service calling shared analytical functions.
-- Candidate division: remote sensing/ML; GIS/validation; frontend; Dilshodbek on agent/backend.
-  These roles are proposed, not assigned. Runtime/backend hosting remains undecided;
-  a static map can be hosted separately from an agent service.
+- No server: the receipt engine runs in the browser from exported coefficients and grids,
+  so the live demo cannot fail on a backend. No AI agent (team decision).
 
 ## 3. Data
 
-Candidate sources only; record exact product, dates, access steps, resolution and licence
-before use. Download instructions belong in the team-written README.
+All sources are free, no login, read through the Planetary Computer STAC API (verified 2026-12-05).
 
-| Layer | Candidate source | Purpose / checks |
+| Layer | Source | Notes |
 |---|---|---|
-| Thermal observations | Landsat surface-temperature product | LST; verify scale, units, QA and valid coverage |
-| Vegetation / built-up indicators | Compatible multispectral imagery | Document index definitions and date alignment |
-| Districts / buildings / roads / parks / facilities | OpenStreetMap or verified official layers | Verify completeness, dates and all 12 proposed districts |
-| Land cover | ESA WorldCover, if suitable | Check year, classes and alignment |
-| Comparison temperature | MODIS, if suitable | Compare at compatible time and spatial support |
+| LST | Landsat 8/9 C2 L2 `lwir11` (ST_B10), `qa_pixel`, WRS-2 154/031 | °C = DN×0.00341802+149.0−273.15; overpass ~11:04 local; filter items without `lwir11` (L2SR) |
+| ST intermediates | `trad`,`urad`,`drad`,`atran`,`emis` | scales 0.001 / 0.0001; L9 B10 K1 799.0284, K2 1329.2405 (stretch: emissivity fix) |
+| Land cover | IO LULC annual v02, 10 m | only 2017–2023; labels urban trees as built |
+| Canopy change | Sentinel-2 L2A NDVI, 10 m | available from 2017; needed for in-city tree loss |
+| Districts | OSM admin_level=6 (12 districts + Yangi Toshkent) | geoBoundaries lacks Yangihayot |
+| Population | WorldPop 100 m (to verify) | residents affected on the receipt |
 
-Aim for 6–8 usable summer dates only if coverage permits; do not count cloudy gaps as cool.
-The claim that a supplied boundary omits Yangihayot is unverified.
-Areas/lengths: EPSG:32642. Latitude/longitude exports: EPSG:4326.
-Never commit input packs, downloaded data or Planet imagery; respect source licences.
+Scenes: summers (Jun–Aug) 2014–2026, scene cloud <10 %. The 2026-07-20 L9 scene (day after
+the 44.3 °C heatwave) is held out for validation. Areas/lengths: EPSG:32642.
 
 ## 4. Method
 
-1. Confirm the challenge, AOI, dates and acceptance criteria with the team.
-2. Check products, quality masks, CRS, alignment and missing observations.
-3. Derive LST in degrees Celsius and contextual indicators using documented conversions.
-4. Summarize valid pixels by district; define hotspots and persistence explicitly,
-   including a minimum valid-observation requirement.
-5. Relate heat to vegetation and urban features. Associations do not establish causation.
-   Add temperature regression only after a useful baseline and spatial evaluation exist.
-6. Rank candidate areas using documented heat, exposure and vulnerability components.
-7. Present source dates, coverage and limitations alongside each map/statistic.
-8. Add grounded intervention recommendations only after the core pipeline is validated.
+1. LST per scene, QA_PIXEL bits 0–5 masked; anomaly = LST − scene median (removes weather
+   and sensor differences); composites need ≥3 valid observations per cell.
+2. Mandatory layers: hotspot rule (anomaly percentile + Getis-Ord Gi*), persistence share,
+   district mean/median/p90, hotspot area and share, ≥3 factors (NDVI, built, water, density).
+3. Transitions: cells whose class was stable 2017=2018 before and 2022=2023 after.
+4. Effect: ΔLST (2024–26 minus 2014–17 anomaly) of changed cells minus that of matched
+   unchanged cells of the same origin class (difference-in-differences).
+5. Event study with annual composites around the conversion year (pre-trend check).
+6. Spillover: ΔLST of unchanged cells by distance to converted sites.
+7. Context model: gradient boosting trained on before→after changes; compared with a
+   snapshot (cross-sectional) model, which is how existing what-if simulators work.
+
+**Pilot (run 2026-12-05, `src/pilot_natural_experiments.py`, 90 m grid, 10+10 scenes):**
+
+| Result | Value |
+|---|---|
+| Cropland → built, 2017–2023 | ~2,000 ha (rangeland → built 328 ha, bare → built 34 ha) |
+| Cropland → built vs stable cropland | ≈ +2.2 °C (1,814 cells, se ≈ 0.07) |
+| Rangeland → built vs stable rangeland | ≈ +0.8 °C |
+| Bare → built | ≈ 0 °C (only 16 cells) |
+| Unchanged neighbours at ~100 / 200 / 300 m | +0.5 / +0.3 / +0.2 °C; ≈ 0 beyond 500 m |
+| Placebo: stable built cells | −0.16 °C (62,511 cells) |
+
+Preliminary: no matching or event study yet; the first ~100 m partly reflects thermal
+sensor blur (~100 m native resolution).
 
 ## 5. Parameters
 
-Every threshold and setting must have a rationale and implementation location.
-Tune on development data only; never on the held-out validation set.
-
-| Setting | Proposal / status |
-|---|---|
-| Summer dates and AOI | Pending coverage and boundary checks |
-| Hotspot threshold / persistence | Pending development analysis; no arbitrary final values |
-| Spatial aggregation and resampling | Pending product resolution and intended metric |
-| Priority components / weights | Pending team rationale; expose sensitivity |
-| ML features / split / baseline | Pending data; spatial separation required |
-| Agent model / provider / limits | Pending team choice; keep secrets outside Git |
+| Setting | Value / status | Where |
+|---|---|---|
+| Analysis grid | 90 m, EPSG:32642, bbox 69.10–69.50 E, 41.18–41.42 N | pilot script |
+| Before / after periods | summers 2014–2017 / 2024–2026 | pilot script |
+| Transition threshold | ≥50 % of cell converted; stable control ≥90 % | pilot script |
+| Hotspot threshold / persistence | pending development analysis | — |
+| Matching variables, model features | pending | — |
 
 ## 6. Validation
 
-- Reserve a scene/date before tuning; where feasible also separate geographic evaluation.
-- Check qualitative contrasts such as parks and industrial areas without treating
-  selected examples as proof of city-wide accuracy.
-- If using MODIS, account for resolution, acquisition time and valid coverage;
-  cross-sensor agreement is not ground truth.
-- For regression, report baseline comparison, MAE/RMSE, split design and sample counts.
-  Avoid features that directly leak the target and random nearby-pixel leakage.
-- Inspect boundaries, joins, units, nodata handling and stable hotspot denominators.
-- Test agent answers against underlying tool outputs, including unavailable evidence.
-- Before submission, reproduce outputs from a fresh environment using README alone.
+- Reproduce USGS ST from radiance intermediates (code check for the emissivity fix).
+- Benchmark zones: hot (Sergeli, Bektemir, Yashnabad industry, airport) vs cool
+  (Botanical Garden, Navoi Park, Yangi O'zbekiston Park, rivers).
+- Placebo on unchanged cells; pre-trend in the event study.
+- Back-test: hold out whole changed sites (spatial blocks), predict ΔLST, report
+  RMSE/MAE/bias vs the snapshot-model baseline.
+- Unseen 2026-07-20 heatwave scene; MODIS cross-check (not ground truth).
 
 ## 7. Outputs
 
-Proposed contracts only; no listed deliverable exists yet. Finalize against the brief.
-
-| Proposed file | Content | CRS |
-|---|---|---|
-| outputs/lst_<date>.tif | LST with nodata and source-date metadata | Document chosen grid |
-| outputs/district_stats.csv | District/date metrics and valid coverage | N/A |
-| outputs/hotspots.gpkg | Repeated hotspot areas and observation counts | EPSG:32642 |
-| outputs/priority_zones.gpkg | Candidate zones, score components and reasons | EPSG:32642 |
-| outputs/summary_metrics.csv | Verified headline metrics | N/A |
-| outputs/validation.csv | Checks, sample counts and measured results | N/A |
-| outputs/map.html | Interactive evidence view, if static delivery is selected | EPSG:4326 display |
-
-Commit permitted, reasonably sized derived deliverables; confirm redistribution rights.
-README run instructions must eventually reproduce them with one install step, one data
-step and one run command. The existing src.run command remains a placeholder.
+| File | Content |
+|---|---|
+| outputs/lst_summer_<year>.tif | LST °C composites, QA-masked |
+| outputs/hotspots.gpkg | hotspots with rule, persistence, observation counts |
+| outputs/district_stats.csv | mean/median/p90, hotspot area and share per district |
+| outputs/price_list.csv | °C per transition ± CI, n cells |
+| outputs/spillover.csv | ΔLST by distance |
+| outputs/validation.csv | placebo, back-test, held-out scene metrics |
+| outputs/app/ | static web app (map, time machine, Heat Receipt, proof) |
 
 ## 8. Limitations and scope decisions
 
-- LST is land surface temperature, not air temperature or a direct health-risk estimate.
-- Clouds, observation times, mixed pixels and incomplete OSM layers can bias conclusions.
-- Recommend investigation candidates, not approved construction or engineering plans.
-- Candidate interventions: shade trees/urban forests, cool roofs, green roofs and suitable
-  pavement changes. Suitability needs site, ownership, water and structural checks.
-- Core GIS evidence and reproducibility come first; add a small reliable agent afterwards.
-- Proposed tools: district summary, hotspot lookup, area assessment, priority explanation
-  and intervention recommendation. Return source/date evidence; report missing data.
-- Simulation and budget allocation are stretch goals. Any scenario must expose assumptions
-  and uncertainty; never present simulated cooling as observed or validated effectiveness.
-- Do not add building-segmentation training or flood prediction to the core hackathon scope.
+- LST is surface temperature at ~11:00, not air temperature or health risk.
+- IO LULC errors; in-city tree loss is invisible to it (use Sentinel-2 NDVI).
+- Few cooling transitions (built → trees ≈ 6 ha); park effect relies on NDVI and the
+  Yangi O'zbekiston Park case (104 ha, opened 2021) — wider uncertainty.
+- Novelty claim is the validated causal method, not "a simulator": what-if LST simulators
+  already exist (URSUS_LST 2025, a 2025 DNN land-use-plan simulator, a Bucharest GitHub tool),
+  all trained on snapshots. Cite them in README related work.
+- Stretch (cut first): emissivity correction, "is 30 % canopy enough for Tashkent?",
+  New Tashkent scenarios.
 
 ## 9. Decision log
 
-Newest first. Record date, decision, rationale, rejected alternatives and author.
-
 | When | Decision | Why | Rejected alternatives | Who |
 |---|---|---|---|---|
-| 2026-12-05 | Document CoolTash as a proposed Challenge 3 design | Bring the earlier discussion into the shared source of truth | Presenting plans as completed functionality | Dilshodbek requested; Codex drafted |
-| 2026-12-05 | Prioritize GIS evidence, validation and reproducibility; agent second | Keep the 24-hour proposal feasible and grounded | Building simulation and agent features before reliable data | Codex analysis; team confirmation pending |
-| 2026-12-05 | Keep README prose team-authored | Follow CLAUDE.md and the recorded hackathon rule | Replacing README with AI-written prose | Codex following repository rules |
+| 2026-12-05 | Adopt HeatPrint (natural-experiment heat price list + Heat Receipt + back-test) | Answers a question other teams do not; pilot shows a clear signal; strong validation story | CoolTash proposal (map + priorities + AI agent), decision panel, generic ML/SHAP map | Team; drafted by Oybek with Claude Code |
+| 2026-12-05 | No AI agent; static, serverless app | Reliable live demo, evidence over chat | LangGraph agent service | Team |
 
 ## 10. AI assistance log
 
-Feeds README section 7; the team must independently prepare its disclosure prose.
-
 | When | Part | Tool | Team's own work on it |
 |---|---|---|---|
-| 2026-12-05 | Earlier CoolTash concept and possible agent/intervention features | ChatGPT | User supplied a GIS proposal and requested comparison; final team review not recorded |
-| 2026-12-05 | Read repository and relevant ChatGPT conversation; analyze scope and draft this proposal | Codex | Dilshodbek requested analysis and GitHub publication; technical review, data verification and implementation remain pending |
-
-Prior conversation: https://chatgpt.com/c/6b13bac5-a65c-83ed-994a-dbeeae3b7bc4
-(account access may be required). Its paper discussion is inspiration, not independently
-verified evidence or a source of measured results for this project.
+| 2026-12-05 | Idea research, prior-art search, pilot script, this design | Claude Code | Oybek directed the research, chose the idea with the team, reviewed results |

@@ -1,0 +1,34 @@
+# Core numerics
+numpy
+pandas
+pyarrow
+scipy
+
+# Raster / satellite data
+rasterio
+rioxarray
+xarray
+pystac-client
+planetary-computer
+odc-stac
+
+# Vector / GIS
+geopandas
+shapely
+pyproj
+pyogrio
+osmnx
+
+# Spatial statistics (Getis-Ord Gi*, Moran's I)
+esda
+libpysal
+
+# Machine learning + explainability
+scikit-learn
+lightgbm
+shap
+
+# Plots, utilities, tests
+matplotlib
+tqdm
+pytest
