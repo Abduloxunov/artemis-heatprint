@@ -110,12 +110,15 @@
   }
 
   // ------------------------------------------------------------------ map
-  const map = L.map("map", { zoomControl: false, minZoom: 9, maxZoom: 18, preferCanvas: true, keyboard: false });
+  const map = L.map("map", { zoomControl: false, minZoom: 9, maxZoom: 18, preferCanvas: true, keyboard: false, zoomSnap: 0.25 });
   L.control.zoom({ position: "topleft" }).addTo(map);
   for (const [name, z] of [["rasters", 300], ["shapes", 410], ["cells", 420], ["labels", 640]]) map.createPane(name).style.zIndex = z;
   map.getPane("labels").style.pointerEvents = "none";
   const [lon0, lat0, lon1, lat1] = M.bbox4326;
-  map.fitBounds([[lat0, lon0], [lat1, lon1]]);
+  // the 13 districts (the bbox adds a 1 km buffer and a distant exclave)
+  const CITY = (() => { try { const b = L.geoJSON(HP.vectors.districts).getBounds(); if (b.isValid()) return b; } catch (e) {} return L.latLngBounds([[lat0, lon0], [lat1, lon1]]); })();
+  const fitCity = () => map.fitBounds(CITY, { padding: [16, 16] });
+  fitCity();
   // Esri basemaps: no API key needed (CARTO now requires one). Labels sit above the heat layers.
   const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/{svc}/MapServer/tile/{z}/{y}/{x}";
   const base = {
@@ -1007,7 +1010,7 @@
     if (current) SCREENS[current].leave();
     CH.hideTip();
     current = name;
-    $$("#tabs button").forEach(b => b.classList.toggle("active", b.dataset.screen === name));
+    $$("#tabs button[data-screen]").forEach(b => b.classList.toggle("active", b.dataset.screen === name));
     $$("#panel > section").forEach(s => { s.hidden = s.dataset.screen !== name; });
     document.body.className = "s-" + name;
     $("#panel").scrollTop = 0;
@@ -1015,7 +1018,7 @@
     SCREENS[name].enter();
     if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
   }
-  $$("#tabs button").forEach(b => { b.onclick = () => go(b.dataset.screen); });
+  $$("#tabs button[data-screen]").forEach(b => { b.onclick = () => go(b.dataset.screen); });
   map.on("click", e => { const s = SCREENS[current]; if (s.click) s.click(e); });
   map.on("mousemove", e => { if (current === "receipt") ReceiptScreen.move(e); });
   map.on("dblclick", () => { if (current === "receipt") ReceiptScreen.finish(); });
@@ -1029,7 +1032,9 @@
   });
   document.addEventListener("keydown", e => {
     const t = e.target;
+    if (About.isOpen()) { if (e.key === "Escape" || e.key === "?") { e.preventDefault(); About.close(); } return; }
     if (t.closest && t.closest("input, select, textarea")) return;
+    if (e.key === "?") { About.open(); return; }
     if (t.closest && t.closest("button") && (e.key === " " || e.key === "Enter")) {
       if (!(current === "time" && e.key === " " && t.id !== "t-play")) return;  // Space = play on the time machine
       t.blur();
@@ -1041,13 +1046,63 @@
   });
   window.addEventListener("hashchange", () => go(location.hash.slice(1)));
 
+  // ------------------------------------------------------------------ about window
+  const About = {
+    el: $("#about"),
+    isOpen() { return !!this.el && !this.el.hidden; },
+    init() {
+      const A = (window.HP_COPY || {}).about, btn = $("#about-open");
+      if (!A || !this.el) { if (btn) btn.hidden = true; return; }
+      $("#about-box").innerHTML = `
+        <button class="modal-close" id="about-close" aria-label="Close">×</button>
+        <h2 id="about-title">${esc(A.title)}</h2>
+        <p class="lead">${esc(A.lead)}</p>
+        <div class="steps">${(A.steps || []).map(([id, t, d], j) =>
+          `<button class="step" data-go="${esc(id)}"><b><i>${j + 1}</i>${esc(t)}</b><span>${esc(d)}</span></button>`).join("")}</div>
+        <h3>Challenge 3 items in this project</h3>
+        <table class="tbl"><thead><tr><th>#</th><th>Item</th><th>Where to see it</th></tr></thead><tbody>${(A.items || []).map(([n, t, w, id]) =>
+          `<tr><td>${esc(n)}</td><td>${esc(t)}</td><td>${id ? `<a data-go="${esc(id)}">${esc(w)}</a>` : esc(w)}</td></tr>`).join("")}</tbody></table>
+        <h3>Data</h3>
+        <table class="tbl"><tbody>${(A.data || []).map(([d, src]) => `<tr><td>${esc(d)}</td><td class="muted">${esc(src)}</td></tr>`).join("")}</tbody></table>
+        <p class="modal-foot">${esc(A.keys || "")}</p>`;
+      if (btn) btn.onclick = () => this.open();
+      this.el.addEventListener("click", e => {
+        if (e.target === this.el || e.target.closest("#about-close")) { this.close(); return; }
+        const g = e.target.closest("[data-go]");
+        if (g) { this.close(); go(g.dataset.go); }
+      });
+    },
+    open() { if (!this.el || !$("#about-box").innerHTML) return; CH.hideTip(); this.el.hidden = false; $("#about-close").focus(); },
+    close() {
+      if (!this.el) return;
+      this.el.hidden = true;
+      try { localStorage.setItem("heatprint-about-seen", "1"); } catch (e) {}
+    },
+  };
+
   $("#tagline").textContent = copy("tagline");
   MapScreen.init();
   TimeScreen.init();
   ReceiptScreen.init();
   ProofScreen.init();
   go(location.hash.slice(1) || "map");
-  if (current !== "receipt") map.fitBounds([[lat0, lon0], [lat1, lon1]]);
+  if (current !== "receipt") fitCity();
+  // Until the user pans or zooms, keep the whole city in view when the window changes size
+  // (projector, full screen, dev tools).
+  let moved = false, resizeT = 0;
+  map.on("dragstart", () => { moved = true; });
+  map.getContainer().addEventListener("wheel", () => { moved = true; }, { passive: true });
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeT);
+    resizeT = setTimeout(() => {
+      map.invalidateSize();
+      if (!moved && (current === "map" || current === "time")) fitCity();
+    }, 150);
+  });
+  About.init();
+  let seen = false;
+  try { seen = !!localStorage.getItem("heatprint-about-seen"); } catch (e) {}
+  if (!seen && !location.hash) About.open();  // first visit without a deep link: show how it works
   loading.classList.add("done");
   window.HeatPrint = { go, map, screens: SCREENS };  // for the browser console
 })();

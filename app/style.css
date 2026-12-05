@@ -118,8 +118,9 @@ select.sel { width: 100%; padding: 7px 8px; border: 1px solid var(--line); borde
 .seg { display: inline-flex; background: var(--soft); border-radius: 9px; padding: 3px; flex: none; }
 .seg button { border: 0; background: transparent; padding: 5px 10px; border-radius: 7px; cursor: pointer; color: var(--muted); font-weight: 600; font-size: 13px; }
 .seg button.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
-.year-big { position: absolute; left: 62px; top: 14px; z-index: 800; font-size: 46px; font-weight: 800; color: rgba(18,22,29,.82);
-  text-shadow: 0 2px 10px rgba(255,255,255,.9); pointer-events: none; font-variant-numeric: tabular-nums; line-height: 1; }
+.year-big { position: absolute; left: 62px; top: 12px; z-index: 800; font-size: 44px; font-weight: 800; color: var(--head);
+  background: rgba(255,255,255,.9); padding: 8px 14px 9px; border-radius: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.12);
+  pointer-events: none; font-variant-numeric: tabular-nums; line-height: 1; }
 .year-big small { display: block; font-size: 13px; font-weight: 600; color: #3d4450; margin-top: 4px; }
 .maphint { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); z-index: 800; background: var(--head); color: #fff;
   padding: 8px 14px; border-radius: 999px; font-size: 13px; box-shadow: 0 4px 14px rgba(0,0,0,.2); pointer-events: none; white-space: nowrap; }
@@ -186,3 +187,30 @@ body.s-time .maplegend { bottom: 96px; }
 .chartbox { margin: 6px 0 4px; }
 .caption { font-size: 12px; color: var(--muted); margin: 2px 0 12px; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+
+/* map credits stay on one line (full text on hover) */
+.leaflet-control-attribution { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: calc(100% - 110px); }
+.leaflet-control-attribution:hover { white-space: normal; }
+
+/* about window */
+.about-btn { width: 32px; padding: 0 !important; margin-left: 6px; border: 1px solid #3a4352 !important; border-radius: 50% !important;
+  height: 32px; font-weight: 800; }
+.modal { position: fixed; inset: 0; z-index: 7000; background: rgba(12,15,20,.55); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.modal-box { background: #fff; border-radius: 14px; max-width: 860px; width: 100%; max-height: calc(100vh - 48px); overflow-y: auto;
+  padding: 24px 28px 20px; box-shadow: 0 20px 60px rgba(0,0,0,.35); position: relative; }
+.modal-box h2 { margin: 0 0 8px; font-size: 22px; }
+.modal-box h3 { margin: 18px 0 8px; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.modal-close { position: absolute; top: 14px; right: 14px; border: 0; background: var(--soft); width: 32px; height: 32px; border-radius: 50%;
+  font-size: 18px; cursor: pointer; color: var(--ink); }
+.modal-close:hover { background: var(--line); }
+.steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.step { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; cursor: pointer; background: #fff; text-align: left; }
+.step:hover { border-color: var(--accent); }
+.step b { display: block; margin-bottom: 3px; }
+.step b i { font-style: normal; color: var(--accent); margin-right: 6px; }
+.step span { font-size: 12.5px; color: var(--muted); }
+.modal-box .tbl td { vertical-align: top; }
+.modal-box .tbl a { color: var(--accent); cursor: pointer; text-decoration: none; }
+.modal-box .tbl a:hover { text-decoration: underline; }
+.modal-foot { margin-top: 14px; font-size: 12px; color: var(--muted); }
+@media (max-width: 760px) { .steps { grid-template-columns: 1fr 1fr; } }

@@ -15,6 +15,7 @@
     <button data-screen="time" title="Key 2">Time machine</button>
     <button data-screen="receipt" title="Key 3">Heat Receipt</button>
     <button data-screen="proof" title="Key 4">Proof</button>
+    <button id="about-open" class="about-btn" title="How it works (?)" aria-label="How it works">?</button>
   </nav>
 </header>
 <main>
@@ -39,6 +40,7 @@
     <section data-screen="proof" id="p-proof" hidden></section>
   </aside>
 </main>
+<div id="about" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="about-title"><div class="modal-box" id="about-box"></div></div>
 <div id="loading">Loading Tashkent…</div>
 <script src="vendor/leaflet/leaflet.js"></script>
 <script src="data/meta.js"></script>
