@@ -5,13 +5,14 @@ Decision log in the same commit. README.md explains how to run; this file explai
 the system is and why. Move sections longer than roughly one screen into docs/specs/
 and retain a summary and link here.
 
-Last updated: 2026-12-05 by Oybek (drafted with Claude Code).
+Last updated: 2026-12-05 (code-freeze audit) by Oybek (drafted with Claude Code).
 
-**Status: building.** The team chose HeatPrint on 2026-12-05. Implemented: the data step, the
-mandatory layers, the natural experiments, validation, the Heat Receipt (Python reference + JS)
-and the static app with its four screens. Still open: the team's benchmark zones and site
-stories, README run commands, code freeze. Build order and gates:
-[docs/specs/build-plan.md](specs/build-plan.md).
+**Status: code freeze done.** The team chose HeatPrint on 2026-12-05. Implemented: the data step,
+the mandatory layers, the natural experiments, validation (incl. OSM benchmark zones), the Heat
+Receipt (Python reference + JS) and the static app with its four screens; `outputs/` is committed
+from a full run and the clean-clone test passed. Cut: team-checked sites, site stories (the app's
+`story` field stays empty) and every stretch item (section 8). Left to the team: README prose,
+slides, video. Build order and gates: [docs/specs/build-plan.md](specs/build-plan.md).
 
 ## 1. Goal and user
 
@@ -54,6 +55,9 @@ land cover (IO LULC) + Landsat NDVI -> stable transitions 2017->2023
   so the live demo cannot fail on a backend. No AI agent (team decision).
 - Code: `src/fetch.py` (data step) → `src/run.py` stages `lst` (lst, indices, landcover) →
   `mandatory` (hotspots, districts, factors, priority) → `experiments` → `validate` → `web`.
+  Run once and committed, not part of `src.run`: `python -m src.fetch --districts` (district
+  polygons) and `python -m src.benchmarks` (benchmark zones), both from OSM.
+  `src/pilot_natural_experiments.py` is the original pilot, kept for the record.
   All parameters live in `src/config.py`. Pipeline ↔ app interface:
   [docs/specs/web-data-contract.md](specs/web-data-contract.md); receipt arithmetic:
   [docs/specs/receipt-engine.md](specs/receipt-engine.md).
@@ -73,13 +77,13 @@ All sources are free, no login, read through the Planetary Computer STAC API (ve
 | Layer | Source | Notes |
 |---|---|---|
 | LST | Landsat 8/9 C2 L2 `lwir11` (ST_B10), `qa_pixel`, WRS-2 154/031 | °C = DN×0.00341802+149.0−273.15; overpass ~11:04 local; filter items without `lwir11` (L2SR) |
-| ST intermediates | `trad`,`urad`,`drad`,`atran`,`emis` | scales 0.001 / 0.0001; L9 B10 K1 799.0284, K2 1329.2405 (stretch: emissivity fix) |
 | Reflectance | Landsat 8/9 C2 L2 SR (blue … swir22), same scenes | median of the 3 clearest scenes per summer → NDVI, NDBI, MNDWI, albedo |
 | Land cover | IO LULC annual v02, 10 m | only 2017–2023; labels urban trees as built |
 | Greening / canopy | Landsat summer NDVI (above) | same sensor and dates as LST, 2014–2026; replaces Sentinel-2 (from 2017 only) |
 | Districts | OSM admin_level=6 relations (12 districts + New Tashkent), via Nominatim | committed as `assets/tashkent_districts.geojson` (© OpenStreetMap contributors, ODbL); 63,389 ha, no overlaps |
 | Population | WorldPop 2025 R2025A, 100 m, constrained | re-binned to 90 m keeping totals (4×4 sub-pixels); 2.41 M inside the districts |
 | Elevation | Copernicus DEM GLO-30 | factor analysis |
+| Benchmark zones | OSM polygons inside the districts (parks, forest/wood, water; industrial, railway, car parks, markets), via Overpass (osmnx) | committed as `docs/benchmark_zones.geojson` (© OpenStreetMap contributors, ODbL); validation only |
 
 Scenes: summers (Jun–Aug) 2014–2026, WRS-2 154/031 only (one overpass geometry), scene cloud
 < 20 %, then pixel QA; a scene is used when ≥ 60 % of city pixels are clear. The pinned list
@@ -114,14 +118,14 @@ held out: it is used by no composite, hotspot or model, only by validation.
    unchanged cells) × their NDVI gap to irrigated green. Formulas: [receipt-engine.md](specs/receipt-engine.md).
 7. Back-test against a snapshot (cross-sectional) model, the way existing what-if simulators work.
 
-**First full run (2026-12-05 18:20, 80 scenes; preliminary until code freeze):**
+**Code-freeze run (2026-12-05, 80 scenes; `outputs/price_list.csv`, `receipt_prices.csv`, `spillover.csv`, `event_study.csv`):**
 
 | Result | Value |
 |---|---|
 | Cropland → built 2018–2022 | 1,502 ha in 2,244 treated cells; **+3.36 °C** (95 % CI 2.75–3.96) vs matched stable cropland |
 | Cropland → dry open land / → water | +4.24 °C (449 cells) / −2.28 °C (103 cells) |
 | Receipt prices per full cell | built +4.06, dry open +2.98, irrigated 0, water −2.79, trees −3.35 °C |
-| Event study, cropland → built | ≈ 0 at 5–8 years before the conversion year, rising from −4 (land clearing) to +3.3 °C |
+| Event study, cropland → built | ≈ 0 (−0.5…+0.1) at 5–8 years before the conversion year; rises from year −4 (land clearing) to +3.3 °C at year 0 |
 | Spillover to unchanged cells | +1.05 / +0.73 / +0.51 / +0.36 °C at 0–90 / 90–180 / 180–270 / 270–360 m; +0.2 at 500 m |
 
 Pilot (earlier, 10 + 10 scenes, no matching): cropland → built ≈ +2.2 °C.
@@ -147,7 +151,7 @@ All values live in `src/config.py`; this table must match it.
 
 Code: `src/validate.py`, results in `outputs/validation.csv` and `validation_sites.csv`.
 
-| Test | Result (2026-12-05 19:00, preliminary until code freeze) |
+| Test | Result (code-freeze run, 2026-12-05) |
 |---|---|
 | Back-test, 463 converted sites, 5-fold spatial blocks (sites + 600 m removed from training) | **HeatPrint RMSE 2.14 °C, bias −0.11, r 0.46**; class prices alone 2.67; snapshot model on land cover (how existing simulators work) 3.05, bias −1.54; zero change 4.27 |
 | Same, 113 sites ≥ 4 ha | HeatPrint RMSE 1.96, bias −0.25, r 0.60; snapshot on land cover 3.13, bias −1.86 |
@@ -156,14 +160,22 @@ Code: `src/validate.py`, results in `outputs/validation.csv` and `validation_sit
 | Fake treatment: random stable cropland / built-up cells | +0.02 (−0.26…0.35) / 0.00 (−0.13…0.13) °C |
 | Two estimates of the NDVI effect | η = −12.9 °C per NDVI (−13.5…−12.2) in unchanged cells; −10.6 on converted cells |
 | Unseen heatwave scene 2026-07-20 | r = 0.81 with the 2022–2026 mean anomaly; persistent hotspots: precision 0.70, recall 0.56 (base rate 0.12) |
-| Benchmark zones (team list, `docs/benchmark_zones.geojson`) | pending the file |
+| Benchmark zones: 15 expected-hot and 14 expected-cool OSM places (`docs/benchmark_zones.geojson`) | hot mean **+2.96 °C**, cool mean **−4.52 °C** (2022–2026 anomaly); 27 of 29 on the expected side of the city median; 97.1 % of hot–cool pairs ordered. Exceptions: C02 a 3 ha forest strip (+1.1) and C04 Lake City park (+1.9, a new development). Not every hot zone beats every cool zone (`passed` = 0) |
 
 In the back-test HeatPrint predicts each site as Σ class price × net class change plus η × the
 site's greening beyond what its class change implies (the receipt's canopy input; here the
 greenery that was actually built, from NDVI, which is independent of the thermal band).
 
-Still planned: team-checked sites
-(`docs/validation_sites.csv`), USGS ST reproduction (stretch), MODIS cross-check (stretch).
+Benchmark zones are picked by `src/benchmarks.py` from OSM tags and polygon area only, never from
+LST: per tag the largest polygons above a minimum size (parks ≥ 5 ha ×6, forest ≥ 3 ha ×3, wood
+≥ 3 ha ×2, standing water ≥ 2 ha ×4 without rivers/canals; industrial ≥ 5 ha ×6, railway ≥ 3 ha
+×3, car parks ≥ 1 ha ×3, markets ≥ 1 ha ×3), no two zones within 30 m, and a "hot" polygon is
+skipped when OSM water/green polygons cover > 10 % of it (a fish farm tagged industrial). Each
+zone's value is the mean 2022–2026 anomaly of the 30 m pixels whose centre lies inside it;
+per-zone results in `outputs/benchmark_zones.csv`.
+
+Cut (not done): team-checked sites (no one was free to visit them), USGS ST reproduction and the
+MODIS cross-check (stretch).
 
 ## 7. Outputs
 
@@ -187,6 +199,7 @@ Still planned: team-checked sites
 | spillover.csv, event_study.csv | warming by distance; yearly treated − control by event year | — |
 | district_heat_debt.csv | °C·ha implied by each district's 2018–2022 conversions | 4 |
 | validation.csv, validation_sites.csv | back-test, placebos, held-out scene, benchmarks; per-site results | — |
+| benchmark_zones.csv | per OSM benchmark zone: expected hot/cool, area, pixels, mean anomaly, as expected | — |
 | app/ | static web app: Map (layers, district table, factors, priorities, stability), Time machine (yearly anomaly and land cover, event study), Heat Receipt (draw a site, choose a plan), Proof (back-test, placebos, price list, spillover, held-out day); data in app/data/*.js | 1 |
 
 The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
@@ -196,14 +209,16 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 - LST is surface temperature at ~11:00, not air temperature or health risk.
 - WorldPop 2025 sums to 2.41 M residents inside the districts, below the official ~3.1 M:
   resident counts are relative and likely low.
-- IO LULC errors; in-city tree loss is invisible to it (use Sentinel-2 NDVI).
+- IO LULC errors; it labels street trees as built, so in-city tree loss is invisible to it
+  (greening and canopy therefore come from Landsat NDVI).
 - Few cooling transitions (built → trees ≈ 6 ha); park effect relies on NDVI and the
   Yangi O'zbekiston Park case (104 ha, opened 2021) — wider uncertainty.
 - Novelty claim is the validated causal method, not "a simulator": what-if LST simulators
   already exist (URSUS_LST 2025, a 2025 DNN land-use-plan simulator, a Bucharest GitHub tool),
   all trained on snapshots. Cite them in README related work.
-- Stretch (cut first): emissivity correction, "is 30 % canopy enough for Tashkent?",
-  New Tashkent scenarios.
+- Stretch items were all cut: emissivity correction, USGS ST reproduction, MODIS cross-check,
+  "is 30 % canopy enough for Tashkent?", New Tashkent scenarios. Team-checked sites were cut too;
+  the OSM benchmark zones are the independent map check instead.
 
 ## 9. Decision log
 
@@ -229,7 +244,10 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | Receipt neighbours: each site cell stamps a disk of the last spill band; distances cached per site, sliders only rescale | A pairwise site × ring search froze the page for seconds on big or odd-shaped sites; now ~10 ms per update | per-update ring search | Oybek + Claude |
 | 2026-12-05 | App robustness: map keyboard off (arrows/space drive the Time machine), receipt errors caught and shown, shares normalised, tooltips cleared on screen change | Found in a review of demo-breaking paths | — | Oybek + Claude |
 | 2026-12-05 | Example receipt site must lie wholly inside New Tashkent; Proof intro says "hot summer day" | The old example straddled the district edge ("outside city limits"); the held-out day ranks 10th of 80, not a heatwave | — | Oybek + Claude |
+| 2026-12-05 | Benchmark zones built from OSM by `src/benchmarks.py` (tags + area only), mean anomaly over pixel centres inside each zone; validation reports hot/cool means, share as expected, ordered pairs and names every exception | The teammate who was to draw them could not come; OSM is independent of the model, so the test cannot be tuned to the result | hand-drawn zones; zones picked from the LST map (circular) | Oybek + Claude |
+| 2026-12-05 | Cut team-checked sites and all stretch items; DESIGN.md audited against the code at code freeze | Time; no field visit possible | — | Oybek + Claude |
 | 2026-12-05 | App: "?" About window (how it works, Challenge 3 items 1–9 and where to see them, data sources, keys; opens once on first visit); map fits the 13 districts and refits on resize until the user moves it | Judges open the app alone; the old fit left the city small after a resize | — | Oybek + Claude |
+| 2026-12-05 | App demo-proofing: overview screens (Map, Time machine, Proof) refit the 13 districts after a receipt site zoom or a panel-width change unless the user moved the map; returning to the receipt zooms back to its site; a result chip on the map shows the on-site change and the canopy needed; Esc cancels only an unfinished drawing; map credits leave room for the scale bar; a popup receipt with no mapped land says so | QA under file:// and http at 1280×720, 1440×900 and 1920×1080: the Proof panel is wider so the city was cut off, the receipt total sat below the fold on a projector, Esc wiped a finished site | keeping any earlier view; scrolling the panel | Oybek + Claude |
 
 ## 10. AI assistance log
 
@@ -239,3 +257,4 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | Pipeline code `src/` (data step, LST, indices, land cover, hotspots, districts, factors, priority), tests, specs | Claude Code | Oybek set the plan, parameters and gates, ran and checked the outputs |
 | 2026-12-05 | Natural experiments, validation, receipt reference (`src/receipt.py`), web export | Claude Code | Oybek reviewed the method changes (receipt prices, back-test baselines) and the results |
 | 2026-12-05 | Web app `app/` (engine, charts, four screens, copy) and its browser check | Claude Code | Oybek defined the four screens and the demo flow in the plan; team review of the screens pending |
+| 2026-12-05 | Benchmark zones script (`src/benchmarks.py`), benchmark test in `src/validate.py`, DESIGN/spec audit, README tables | Claude Code | Oybek asked for model-independent OSM zones; tags and sizes were chosen by Claude from that brief; team review of the zone list pending |

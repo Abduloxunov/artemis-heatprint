@@ -117,7 +117,15 @@
   const [lon0, lat0, lon1, lat1] = M.bbox4326;
   // the 13 districts (the bbox adds a 1 km buffer and a distant exclave)
   const CITY = (() => { try { const b = L.geoJSON(HP.vectors.districts).getBounds(); if (b.isValid()) return b; } catch (e) {} return L.latLngBounds([[lat0, lon0], [lat1, lon1]]); })();
-  const fitCity = () => map.fitBounds(CITY, { padding: [16, 16] });
+  // `moved`: the view was changed by the user (pan, zoom, district or story zoom), not by fitCity.
+  // Until then the overview screens keep the whole city in view (screen change, panel width, resize).
+  let moved = false, fitting = false;
+  const fitCity = () => {
+    fitting = true;
+    try { map.fitBounds(CITY, { padding: [16, 16], animate: false }); } finally { fitting = false; }
+    moved = false;
+  };
+  map.on("movestart", () => { if (!fitting) moved = true; });
   fitCity();
   // Esri basemaps: no API key needed (CARTO now requires one). Labels sit above the heat layers.
   const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/{svc}/MapServer/tile/{z}/{y}/{x}";
@@ -603,8 +611,16 @@
     help(msg) { $("#r-help").textContent = msg; },
     hint() {
       const h = $("#maphint");
-      if (current !== "receipt" || this.closed) { h.hidden = true; return; }
+      h.classList.remove("hot", "cool");
+      if (current !== "receipt" || (this.closed && !this.R)) { h.hidden = true; return; }
       h.hidden = false;
+      if (this.closed) {  // the bottom line on the map: on a projector the receipt total is below the fold
+        const R = this.R, t = R.neutral_canopy_share;
+        h.classList.add(R.onsite_c > 0.05 ? "hot" : R.onsite_c < -0.05 ? "cool" : "x");
+        h.textContent = `${num(R.area_ha, 1)} ha · on site ${sgn(R.onsite_c)} °C · `
+          + (R.onsite_c <= 0 ? "no canopy needed" : t === null ? "trees alone cannot offset it" : `${pct(t)} tree canopy keeps it heat-neutral`);
+        return;
+      }
       h.textContent = !this.pts.length ? "Click on the map to start drawing a site"
         : this.pts.length < 3 ? "Keep clicking to add corners" : "Click the yellow corner or double-click to finish";
     },
@@ -663,7 +679,7 @@
       const ll = [[x0, y0], [x0 + s, y0], [x0 + s, y0 - s], [x0, y0 - s]].map(([x, y]) => E.fromUTM(x, y));
       this.clear();
       const cells = E.cellsInPolygon(ll, G).filter(hasLand);
-      if (!cells.length) return;
+      if (!cells.length) { this.help("No mapped land around that point. Draw a site on the map instead."); return; }
       this.setSite(ll, cells);
       map.fitBounds(L.latLngBounds(ll).pad(2.2));
     },
@@ -690,6 +706,7 @@
     },
     setSite(ll, cells) {
       this.closed = true;
+      this.siteBounds = L.latLngBounds(ll);
       this.sketch.clearLayers();
       this.band.setLatLngs([]);
       this.cellLayer.clearLayers();
@@ -733,6 +750,7 @@
         pl.setStyle({ fillColor: receiptColor(nb.delta), fillOpacity: a < 0.05 ? 0 : Math.min(0.8, a / 1.2) });
       }
       this.card();
+      this.hint();
     },
     evidence() {
       const pl = MODEL.priceList || [];
@@ -815,6 +833,7 @@
         this.pending = -1;
         this.rectSite(Math.floor(i / G.nx) - 2, (i % G.nx) - 2, 5);
       } else if (!this.visited) this.example();
+      else if (this.closed && this.siteBounds) map.fitBounds(this.siteBounds.pad(1.2), { animate: false });  // back to the site
       this.visited = true;
       this.hint();
     },
@@ -828,7 +847,7 @@
     },
     key(e) {
       if (e.key === "Enter") this.finish();
-      if (e.key === "Escape") this.clear();
+      if (e.key === "Escape" && !this.closed) this.clear();  // cancels a drawing; a finished site stays (Clear removes it)
     },
   };
 
@@ -1010,12 +1029,15 @@
     if (current === name) return;
     if (current) SCREENS[current].leave();
     CH.hideTip();
+    const prev = current;
     current = name;
     $$("#tabs button[data-screen]").forEach(b => b.classList.toggle("active", b.dataset.screen === name));
     $$("#panel > section").forEach(s => { s.hidden = s.dataset.screen !== name; });
     document.body.className = "s-" + name;
     $("#panel").scrollTop = 0;
     map.invalidateSize();
+    // overview screens show the city: after a receipt site zoom, or when the panel width changed and the user has not moved
+    if (name !== "receipt" && (prev === "receipt" || !moved)) fitCity();
     SCREENS[name].enter();
     if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
   }
@@ -1088,17 +1110,14 @@
   ProofScreen.init();
   const startHash = location.hash;  // before go() writes #map
   go(location.hash.slice(1) || "map");
-  if (current !== "receipt") fitCity();
   // Until the user pans or zooms, keep the whole city in view when the window changes size
   // (projector, full screen, dev tools).
-  let moved = false, resizeT = 0;
-  map.on("dragstart", () => { moved = true; });
-  map.getContainer().addEventListener("wheel", () => { moved = true; }, { passive: true });
+  let resizeT = 0;
   window.addEventListener("resize", () => {
     clearTimeout(resizeT);
     resizeT = setTimeout(() => {
       map.invalidateSize();
-      if (!moved && (current === "map" || current === "time")) fitCity();
+      if (!moved && current !== "receipt") fitCity();
     }, 150);
   });
   About.init();
