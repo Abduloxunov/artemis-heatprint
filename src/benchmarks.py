@@ -91,7 +91,7 @@ def latin_name(r, v: str) -> str:
     """English or Uzbek Latin OSM name; a plain English label when only a Cyrillic name exists."""
     for key in ("name:en", "name:uz-Latn", "name:uz", "name"):
         n = r.get(key)
-        if isinstance(n, str) and n.strip() and not any("Ѐ" <= ch <= "ӿ" for ch in n):
+        if isinstance(n, str) and n.strip() and not any(0x0400 <= ord(ch) <= 0x04FF for ch in n):
             return n.strip()
     return f"unnamed {v}"
 
