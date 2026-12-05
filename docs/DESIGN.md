@@ -173,6 +173,7 @@ LST: per tag the largest polygons above a minimum size (parks ≥ 5 ha ×6, fore
 skipped when OSM water/green polygons cover > 10 % of it (a fish farm tagged industrial). Each
 zone's value is the mean 2022–2026 anomaly of the 30 m pixels whose centre lies inside it;
 per-zone results in `outputs/benchmark_zones.csv`.
+The app shows them in Proof section 7 ("Places everyone knows"): zones as expected, hot and cool means, a dot plot of each zone's anomaly by group with the exceptions as hollow dots and named in the text, and a map view of the zones (dashed = not as expected) over the 2022–2026 anomaly.
 
 Cut (not done): team-checked sites (no one was free to visit them), USGS ST reproduction and the
 MODIS cross-check (stretch).
@@ -248,6 +249,7 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | Cut team-checked sites and all stretch items; DESIGN.md audited against the code at code freeze | Time; no field visit possible | — | Oybek + Claude |
 | 2026-12-05 | App: "?" About window (how it works, Challenge 3 items 1–9 and where to see them, data sources, keys; opens once on first visit); map fits the 13 districts and refits on resize until the user moves it | Judges open the app alone; the old fit left the city small after a resize | — | Oybek + Claude |
 | 2026-12-05 | App demo-proofing: overview screens (Map, Time machine, Proof) refit the 13 districts after a receipt site zoom or a panel-width change unless the user moved the map; returning to the receipt zooms back to its site; a result chip on the map shows the on-site change and the canopy needed; Esc cancels only an unfinished drawing; map credits leave room for the scale bar; a popup receipt with no mapped land says so | QA under file:// and http at 1280×720, 1440×900 and 1920×1080: the Proof panel is wider so the city was cut off, the receipt total sat below the fold on a projector, Esc wiped a finished site | keeping any earlier view; scrolling the panel | Oybek + Claude |
+| 2026-12-05 | App Proof section 7: OSM benchmark zones (headline as-expected count, hot/cool means, dot plot, exceptions named, zones on the map with tooltips, click a dot to zoom) | An independent check of the heat map that a judge can recognise (bazaars, rail yards, parks, lakes); exceptions shown, not hidden | zone outlines on the Map screen (more clutter, map clicks would fight tooltips) | Oybek + Claude |
 
 ## 10. AI assistance log
 

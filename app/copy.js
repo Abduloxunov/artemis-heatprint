@@ -31,7 +31,7 @@ window.HP_COPY = {
     items: [
       ["1", "Interactive web map", "this app", "map"],
       ["2", "Land surface temperature", "Map → Map layers → Land surface temperature", "map"],
-      ["3", "Heat hotspots", "Map → persistent hotspots (outlines, persistence layer)", "map"],
+      ["3", "Heat hotspots", "Map → persistent hotspots (outlines, persistence layer); Proof → places everyone knows", "map"],
       ["4", "District statistics", "Map → Districts table", "map"],
       ["5", "Factors", "Map → What drives the heat", "map"],
       ["6", "Relationships and models", "Map → What drives the heat; Proof", "proof"],
@@ -51,5 +51,9 @@ window.HP_COPY = {
   proof: {
     title: "Why trust the receipt",
     intro: "Every price is tested on places the model never saw, against fake treatments that should show nothing, and on a hot summer day kept out of all calculations.",
+    benchTitle: "7 · Places everyone knows",
+    benchIntro: "Zones taken from OpenStreetMap by their tags and size only, never by temperature: markets, parking, industry and rail yards should be hot; parks, woods and water should be cool. Each dot is one zone's mean 2022–2026 anomaly on our map. Click a dot to find it on the map.",
+    benchStrict: "The strict test, every hot zone hotter than every cool zone, does not pass. Not as expected:",
+    benchCredit: "Zones © OpenStreetMap contributors, ODbL; selected by src/benchmarks.py using tags and area only, never LST.",
   },
 };

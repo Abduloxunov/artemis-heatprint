@@ -75,16 +75,19 @@
     legend(container, opt.series);
   }
 
-  /* pts: [{x, y, size, color, html}] */
+  /* pts: [{x, y, size, color, html, stroke, fillOpacity, onClick}] */
   function scatter(container, opt) {
     const f = frame(container, opt);
+    if (opt.vline !== undefined) el("line", { x1: f.x(opt.vline), x2: f.x(opt.vline), y1: f.m.t, y2: f.H - f.m.b, stroke: MUTED, "stroke-dasharray": "4 3" }, f.svg);
     if (opt.diag) {
       const lo = Math.max(opt.x[0], opt.y[0]), hi = Math.min(opt.x[1], opt.y[1]);
       el("line", { x1: f.x(lo), y1: f.y(lo), x2: f.x(hi), y2: f.y(hi), stroke: MUTED, "stroke-dasharray": "4 3" }, f.svg);
     }
     for (const p of opt.pts) {
-      const c = el("circle", { cx: f.x(p.x), cy: f.y(p.y), r: p.size || 4, fill: p.color, "fill-opacity": 0.6, stroke: "#fff", "stroke-width": 1 }, f.svg);
+      const c = el("circle", { cx: f.x(p.x), cy: f.y(p.y), r: p.size || 4, fill: p.color, "fill-opacity": p.fillOpacity === undefined ? 0.6 : p.fillOpacity,
+        stroke: p.stroke || "#fff", "stroke-width": p.stroke ? 2 : 1 }, f.svg);
       if (p.html) hover(c, p.html);
+      if (p.onClick) { c.style.cursor = "pointer"; c.addEventListener("click", p.onClick); }
     }
     if (opt.series) legend(container, opt.series);
   }

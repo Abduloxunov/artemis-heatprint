@@ -859,7 +859,7 @@
     { id: "price_only_c", label: "Prices only", model: "HeatPrint, class prices", color: "#4b5563" },
   ];
   const ProofScreen = {
-    model: "predicted_c", drawn: false, day: false, siteLayer: null,
+    model: "predicted_c", drawn: false, view: "sites", siteLayer: null, zoneLayer: null, zoneById: {},
 
     init() {
       const bt = valRow("back-test, all sites", "HeatPrint (natural"), sn = valRow("back-test, all sites", "Snapshot model, land cover (");
@@ -878,6 +878,16 @@
             <tr><td>Snapshot, land cover</td><td>${sgn(s.snapshot_c)} °C</td></tr>
             <tr><td>Snapshot + NDVI</td><td>${sgn(s.snapshot_ndvi_c)} °C</td></tr></table></div>`);
       }));
+      const BZ = HP.vectors.benchmarks && HP.vectors.benchmarks.features && HP.vectors.benchmarks.features.length ? HP.vectors.benchmarks : null;
+      if (BZ) {
+        this.zoneLayer = L.geoJSON(BZ, { pane: "shapes",
+          style: f => { const p = f.properties, c = p.expected === "hot" ? "#b2182b" : "#2166ac";
+            return { color: c, weight: 2.2, opacity: 1, fillColor: c, fillOpacity: 0.18, dashArray: p.as_expected ? null : "6 4" }; },
+          onEachFeature: (f, lyr) => {
+            this.zoneById[f.properties.zone_id] = lyr;
+            lyr.bindTooltip(this.zoneHTML(f.properties), { sticky: true });
+          } });
+      }
       const rp = MODEL.receiptPrices || [];
       $("#p-proof").innerHTML = `
         <h2>${esc(copy("proof.title", "Why trust the receipt"))}</h2>
@@ -926,13 +936,71 @@
 
         <h3>6 · Two ways to price greenery agree</h3>
         <p class="small">${num(eta.effect_c, 1)} °C per +1 NDVI (95% CI ${num(eta.ci_low, 1)} … ${num(eta.ci_high, 1)}) where land cover did not change;
-          ${esc((eta.note || "").replace("converted cells:", "on converted cells:").replace(/-/g, MINUS))} °C. Trees and dry land on the receipt use this number.</p>`;
+          ${esc((eta.note || "").replace("converted cells:", "on converted cells:").replace(/-/g, MINUS))} °C. Trees and dry land on the receipt use this number.</p>
+        ${BZ ? this.benchHTML(BZ) : ""}`;
       $$("#pf-model button").forEach(b => { b.onclick = () => {
         this.model = b.dataset.m;
         $$("#pf-model button").forEach(x => x.classList.toggle("on", x === b));
         this.scatter();
       }; });
-      $("#pf-day").onclick = () => this.toggleDay();
+      $("#pf-day").onclick = () => this.setView(this.view === "day" ? "sites" : "day");
+      if (BZ) {
+        $("#pf-zones").onclick = () => this.setView(this.view === "zones" ? "sites" : "zones");
+        $$("#pf-bench-x [data-z]").forEach(a => { a.onclick = () => this.showZone(a.dataset.z); });
+      }
+    },
+
+    zoneHTML(p) {
+      return `<b>${esc(p.name)}</b> · ${esc(p.zone_id)}<br>${esc(p.source)} · ${num(p.area_ha, 1)} ha · ${esc(p.district || "")}<br>
+        expected ${esc(p.expected)} · anomaly <b>${sgn(p.anomaly_c)} °C</b>${p.as_expected ? "" : " · <b>not as expected</b>"}`;
+    },
+    benchHTML(BZ) {
+      const Z = BZ.features.map(f => f.properties), bv = valRow("benchmark zones");
+      const good = Z.filter(z => z.as_expected).length, bad = Z.filter(z => !z.as_expected);
+      const avg = xs => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+      const mean = (e, k) => (ok(bv[k]) ? bv[k] : avg(Z.filter(z => z.expected === e && ok(z.anomaly_c)).map(z => z.anomaly_c)));
+      const nOf = e => Z.filter(z => z.expected === e).length;
+      return `<h3>${esc(copy("proof.benchTitle", "7 · Places everyone knows"))}</h3>
+        <div class="facts three">
+          <div class="fact"><b>${good} of ${Z.length}</b><span>OSM zones as expected (hot zones above the city median, cool zones below)</span></div>
+          <div class="fact hot"><b>${sgn(mean("hot", "hot_mean_c"))} °C</b><span>mean of the ${nOf("hot")} hot zones</span></div>
+          <div class="fact cool"><b>${sgn(mean("cool", "cool_mean_c"))} °C</b><span>mean of the ${nOf("cool")} cool zones</span></div>
+        </div>
+        <p class="small">${esc(copy("proof.benchIntro"))}</p>
+        <div id="pf-bench" class="chartbox"></div>
+        <div id="pf-bench-x" class="small">${ok(bv.pairs_ordered_pct) ? `In ${num(bv.pairs_ordered_pct, 0)}% of hot–cool pairs the hot zone is the hotter one. ` : ""}${bad.length
+          ? `${esc(copy("proof.benchStrict"))} ${bad.map(z => `<a class="zlink" data-z="${esc(z.zone_id)}">${esc(z.name)} (${esc(z.zone_id)}, ${esc(z.district || "")}): ${sgn(z.anomaly_c)} °C, expected ${esc(z.expected)}</a>`).join("; ")}.`
+          : "Every hot zone is hotter than every cool zone."}</div>
+        <div class="btns"><button class="btn" id="pf-zones">Show the zones on the map</button></div>
+        <p class="caption">${esc(copy("proof.benchCredit"))}</p>`;
+    },
+    benchChart() {
+      const BZ = HP.vectors.benchmarks;
+      if (!BZ || !this.zoneLayer || !$("#pf-bench")) return;
+      const Z = BZ.features.map(f => f.properties).filter(z => ok(z.anomaly_c));
+      if (!Z.length) return;
+      const xs = Z.map(z => z.anomaly_c), lo = Math.floor(Math.min(-1, ...xs)) - 0.5, hi = Math.ceil(Math.max(1, ...xs)) + 0.5;
+      const ticks = [];
+      for (let v = Math.ceil(lo / 2) * 2; v <= hi; v += 2) ticks.push(v);
+      CH.scatter($("#pf-bench"), {
+        x: [lo, hi], y: [-0.6, 1.6], height: 150, xTicks: ticks, yTicks: [0, 1], vline: 0,
+        xFmt: v => sgn(v, 0), yFmt: v => (v === 1 ? "Hot" : v === 0 ? "Cool" : ""), xLabel: "mean 2022–2026 anomaly of the zone, °C vs city median",
+        pts: Z.map((z, k) => {
+          const c = z.expected === "hot" ? "#b2182b" : "#2166ac";
+          return { x: z.anomaly_c, y: (z.expected === "hot" ? 1 : 0) + ((k * 37) % 11 / 10 - 0.5) * 0.5,
+            size: Math.min(9, 3 + Math.sqrt(z.area_ha) * 0.45), color: z.as_expected ? c : "#fff", stroke: z.as_expected ? null : c,
+            fillOpacity: z.as_expected ? 0.7 : 1, html: this.zoneHTML(z), onClick: () => this.showZone(z.zone_id) };
+        }),
+      });
+    },
+    showZone(id) {
+      const lyr = this.zoneById[id];
+      if (!lyr) return;
+      CH.hideTip();
+      this.zoneLayer.eachLayer(l => l.closeTooltip());
+      if (this.view !== "zones") this.setView("zones");
+      map.fitBounds(lyr.getBounds(), { padding: [60, 60], maxZoom: 15 });
+      lyr.openTooltip(lyr.getBounds().getCenter());
     },
 
     scatter() {
@@ -996,15 +1064,24 @@
       }
     },
 
-    toggleDay() {
-      this.day = !this.day;
-      $("#pf-day").textContent = this.day ? "Show the back-test sites" : "Show that day on the map";
+    setView(v) {
+      this.view = v;
+      $("#pf-day").textContent = v === "day" ? "Show the back-test sites" : "Show that day on the map";
+      if ($("#pf-zones")) $("#pf-zones").textContent = v === "zones" ? "Show the back-test sites" : "Show the zones on the map";
       this.enter();
     },
 
     enter() {
-      setShapes({ districts: true, hotspots: this.day });
-      if (this.day) {
+      const v = this.view;
+      setShapes({ districts: true, hotspots: v === "day" });
+      if (this.zoneLayer) { if (v === "zones") this.zoneLayer.addTo(map); else map.removeLayer(this.zoneLayer); }
+      if (v === "zones") {
+        showRaster("anomaly");
+        map.removeLayer(this.siteLayer);
+        mapLegend(`<b>Benchmark zones (OpenStreetMap)</b><div class="legend cats"><span><i style="background:#b2182b"></i>expected hot</span>
+          <span><i style="background:#2166ac"></i>expected cool</span><span><i class="dash"></i>not as expected</span></div>
+          ${legendHTML(LAYER.anomaly ? LAYER.anomaly.legend : "anomaly", "Under them: heat anomaly " + RECENT)}`);
+      } else if (v === "day") {
         showRaster("heldout");
         map.removeLayer(this.siteLayer);
         mapLegend(legendHTML(LAYER.heldout ? LAYER.heldout.legend : "anomaly", `Unseen day ${M.scenes.heldOut}: heat anomaly`) + `<div class="small muted">Outlines: our persistent hotspots</div>`);
@@ -1013,10 +1090,11 @@
         this.siteLayer.addTo(map);
         mapLegend(deltaLegend("Back-test sites: measured change", "size = area"));
       }
-      if (!this.drawn) { this.charts(); this.drawn = true; }
+      if (!this.drawn) { this.charts(); this.benchChart(); this.drawn = true; }
     },
     leave() {
       map.removeLayer(this.siteLayer);
+      if (this.zoneLayer) map.removeLayer(this.zoneLayer);
       map.closePopup();
     },
   };
