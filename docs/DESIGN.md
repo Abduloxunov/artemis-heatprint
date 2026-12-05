@@ -7,8 +7,9 @@ and retain a summary and link here.
 
 Last updated: 2026-12-05 by Oybek (drafted with Claude Code).
 
-**Status: chosen design + one pilot result.** The team chose HeatPrint on 2026-12-05.
-Only the pilot in section 4 has been run; every other result below is a plan, not a finding.
+**Status: building.** The team chose HeatPrint on 2026-12-05. The data step and the mandatory
+layers are implemented (`src/`); the natural-experiment engine, validation and app are in
+progress. Build order and gates: [docs/specs/build-plan.md](specs/build-plan.md).
 
 ## 1. Goal and user
 
@@ -49,6 +50,15 @@ land cover (IO LULC, Sentinel-2 NDVI) -> stable transitions 2017->2023
 
 - No server: the receipt engine runs in the browser from exported coefficients and grids,
   so the live demo cannot fail on a backend. No AI agent (team decision).
+- Code: `src/fetch.py` (data step) → `src/run.py` stages `lst` (lst, indices, landcover) →
+  `mandatory` (hotspots, districts, factors, priority) → `experiments` → `validate` → `web`.
+  All parameters live in `src/config.py`. Pipeline ↔ app interface:
+  [docs/specs/web-data-contract.md](specs/web-data-contract.md); receipt arithmetic:
+  [docs/specs/receipt-engine.md](specs/receipt-engine.md).
+- Grids: EPSG:32642, extent = the 13 districts + 1 km, snapped to 90 m; Landsat at 30 m,
+  land cover at 10 m, analysis cells at 90 m (3×3 Landsat, 9×9 land-cover pixels).
+- Cache: `HP_DATA_DIR` (default `./data`, never committed); scene list pinned in
+  `config/scenes_pinned.csv` so a rerun reads exactly the same scenes.
 
 ## 3. Data
 
@@ -58,77 +68,120 @@ All sources are free, no login, read through the Planetary Computer STAC API (ve
 |---|---|---|
 | LST | Landsat 8/9 C2 L2 `lwir11` (ST_B10), `qa_pixel`, WRS-2 154/031 | °C = DN×0.00341802+149.0−273.15; overpass ~11:04 local; filter items without `lwir11` (L2SR) |
 | ST intermediates | `trad`,`urad`,`drad`,`atran`,`emis` | scales 0.001 / 0.0001; L9 B10 K1 799.0284, K2 1329.2405 (stretch: emissivity fix) |
+| Reflectance | Landsat 8/9 C2 L2 SR (blue … swir22), same scenes | median of the 3 clearest scenes per summer → NDVI, NDBI, MNDWI, albedo |
 | Land cover | IO LULC annual v02, 10 m | only 2017–2023; labels urban trees as built |
-| Canopy change | Sentinel-2 L2A NDVI, 10 m | available from 2017; needed for in-city tree loss |
-| Districts | OSM admin_level=6 (12 districts + Yangi Toshkent) | geoBoundaries lacks Yangihayot |
-| Population | WorldPop 100 m (to verify) | residents affected on the receipt |
+| Greening / canopy | Landsat summer NDVI (above) | same sensor and dates as LST, 2014–2026; replaces Sentinel-2 (from 2017 only) |
+| Districts | OSM admin_level=6 relations (12 districts + New Tashkent), via Nominatim | committed as `assets/tashkent_districts.geojson` (© OpenStreetMap contributors, ODbL); 63,389 ha, no overlaps |
+| Population | WorldPop 2025 R2025A, 100 m, constrained | re-binned to 90 m keeping totals (4×4 sub-pixels); 2.41 M inside the districts |
+| Elevation | Copernicus DEM GLO-30 | factor analysis |
 
-Scenes: summers (Jun–Aug) 2014–2026, scene cloud <10 %. The 2026-07-20 L9 scene (day after
-the 44.3 °C heatwave) is held out for validation. Areas/lengths: EPSG:32642.
+Scenes: summers (Jun–Aug) 2014–2026, WRS-2 154/031 only (one overpass geometry), scene cloud
+< 20 %, then pixel QA; a scene is used when ≥ 60 % of city pixels are clear. The pinned list
+is `config/scenes_pinned.csv`. The 2026-07-20 L9 scene (day after the 44.3 °C heatwave) is
+held out: it is used by no composite, hotspot or model, only by validation.
 
 ## 4. Method
 
-1. LST per scene, QA_PIXEL bits 0–5 masked; anomaly = LST − scene median (removes weather
-   and sensor differences); composites need ≥3 valid observations per cell.
-2. Mandatory layers: hotspot rule (anomaly percentile + Getis-Ord Gi*), persistence share,
-   district mean/median/p90, hotspot area and share, ≥3 factors (NDVI, built, water, density).
-3. Transitions: cells whose class was stable 2017=2018 before and 2022=2023 after.
-4. Effect: ΔLST (2024–26 minus 2014–17 anomaly) of changed cells minus that of matched
-   unchanged cells of the same origin class (difference-in-differences).
-5. Event study with annual composites around the conversion year (pre-trend check).
-6. Spillover: ΔLST of unchanged cells by distance to converted sites.
-7. Context model: gradient boosting trained on before→after changes; compared with a
-   snapshot (cross-sectional) model, which is how existing what-if simulators work.
+1. LST per scene in °C, QA_PIXEL bits 0–5 and ST_QA > 5 K masked; anomaly = LST − scene city
+   median (removes weather and sensor differences).
+2. Mandatory layers (details: [docs/specs/mandatory-layers.md](specs/mandatory-layers.md)):
+   - hotspot: in each scene LST ≥ city mean + 1 SD; **persistent hotspot** = hot in ≥ 50 % of
+     ≥ 10 clear scenes 2022–2026, patches ≥ 3 pixels; Getis-Ord Gi* (90 m, FDR 0.05) as a
+     second, statistical view;
+   - stability: persistence share across dates, yearly hotspots 2014–2026 with Jaccard overlap;
+   - districts: LST mean/median/p90, anomaly, hotspot ha and share, residents, NDVI, built-up;
+   - factors: NDVI, built-up share, albedo, distance to water, elevation, population density,
+     distance to centre → Spearman, OLS (block-bootstrap CI), LightGBM + TreeSHAP, block CV;
+   - priority: geometric mean of heat, residents and green-deficit ranks; top 10 % of
+     inhabited cells in the hottest quarter, ranked by person-degrees.
+3. Natural experiments (details: [docs/specs/natural-experiments.md](specs/natural-experiments.md)):
+   a cell is treated for o → d when ≥ 50 % of it was class o in 2017 and 2018 and class d in
+   2022 and 2023 (so the change happened 2018–2022); effect = its 2014–17 → 2024–26 anomaly
+   change minus that of 5 matched cells that stayed ≥ 90 % class o, ≥ 600 m from any change
+   (difference-in-differences, 2 km block-bootstrap CI).
+4. Event study: treated − matched control by years since the conversion first appears in the
+   annual land cover (pre-trend check).
+5. Spillover: unchanged cells by distance to new built-up land vs matched unchanged cells
+   ≥ 1 km away.
+6. Receipt prices per full 90 m cell, relative to irrigated green (cropland, lawns): built and
+   water measured by the experiments; trees and dry open land from η (°C per NDVI inside
+   unchanged cells) × their NDVI gap to irrigated green. Formulas: [receipt-engine.md](specs/receipt-engine.md).
+7. Back-test against a snapshot (cross-sectional) model, the way existing what-if simulators work.
 
-**Pilot (run 2026-12-05, `src/pilot_natural_experiments.py`, 90 m grid, 10+10 scenes):**
+**First full run (2026-12-05 18:20, 80 scenes; preliminary until code freeze):**
 
 | Result | Value |
 |---|---|
-| Cropland → built, 2017–2023 | ~2,000 ha (rangeland → built 328 ha, bare → built 34 ha) |
-| Cropland → built vs stable cropland | ≈ +2.2 °C (1,814 cells, se ≈ 0.07) |
-| Rangeland → built vs stable rangeland | ≈ +0.8 °C |
-| Bare → built | ≈ 0 °C (only 16 cells) |
-| Unchanged neighbours at ~100 / 200 / 300 m | +0.5 / +0.3 / +0.2 °C; ≈ 0 beyond 500 m |
-| Placebo: stable built cells | −0.16 °C (62,511 cells) |
+| Cropland → built 2018–2022 | 1,502 ha in 2,244 treated cells; **+3.36 °C** (95 % CI 2.75–3.96) vs matched stable cropland |
+| Cropland → dry open land / → water | +4.24 °C (449 cells) / −2.28 °C (103 cells) |
+| Receipt prices per full cell | built +4.06, dry open +2.98, irrigated 0, water −2.79, trees −3.35 °C |
+| Event study, cropland → built | ≈ 0 at 5–8 years before the conversion year, rising from −4 (land clearing) to +3.3 °C |
+| Spillover to unchanged cells | +1.05 / +0.73 / +0.51 / +0.36 °C at 0–90 / 90–180 / 180–270 / 270–360 m; +0.2 at 500 m |
 
-Preliminary: no matching or event study yet; the first ~100 m partly reflects thermal
-sensor blur (~100 m native resolution).
+Pilot (earlier, 10 + 10 scenes, no matching): cropland → built ≈ +2.2 °C.
 
 ## 5. Parameters
 
-| Setting | Value / status | Where |
-|---|---|---|
-| Analysis grid | 90 m, EPSG:32642, bbox 69.10–69.50 E, 41.18–41.42 N | pilot script |
-| Before / after periods | summers 2014–2017 / 2024–2026 | pilot script |
-| Transition threshold | ≥50 % of cell converted; stable control ≥90 % | pilot script |
-| Hotspot threshold / persistence | pending development analysis | — |
-| Matching variables, model features | pending | — |
+All values live in `src/config.py`; this table must match it.
+
+| Setting | Value |
+|---|---|
+| Extent / grids | 13 districts + 1 km, EPSG:32642, snapped to 90 m; 30 / 10 / 90 m |
+| Scenes | L8/9 C2 L2, 154/031, Jun–Aug 2014–2026, scene cloud < 20 %, ≥ 60 % clear city pixels |
+| Mask | QA_PIXEL bits 0–5; ST_QA > 5 K |
+| Held-out scene | 2026-07-20 |
+| Hotspot | LST ≥ mean + 1 SD per scene; persistent ≥ 50 % of ≥ 10 clear scenes 2022–2026; ≥ 3 pixels |
+| Gi* | 90 m, 3×3 queen incl. the cell, analytical z, Benjamini–Hochberg FDR 0.05 |
+| Periods | LST before 2014–2017, after 2024–2026; land cover 2017 = 2018 → 2022 = 2023 |
+| Treated / control | ≥ 50 % of cell converted / ≥ 90 % stable same class, ≥ 600 m from any change, 5-NN match |
+| Uncertainty / CV | 2 km spatial blocks; bootstrap 1,000; 5-fold block CV; seed 42 |
+| Spillover bands | 0–90 … 720–900 m from new built-up land; reference unchanged cells ≥ 1 km away |
 
 ## 6. Validation
 
-- Reproduce USGS ST from radiance intermediates (code check for the emissivity fix).
-- Benchmark zones: hot (Sergeli, Bektemir, Yashnabad industry, airport) vs cool
-  (Botanical Garden, Navoi Park, Yangi O'zbekiston Park, rivers).
-- Placebo on unchanged cells; pre-trend in the event study.
-- Back-test: hold out whole changed sites (spatial blocks), predict ΔLST, report
-  RMSE/MAE/bias vs the snapshot-model baseline.
-- Unseen 2026-07-20 heatwave scene; MODIS cross-check (not ground truth).
+Code: `src/validate.py`, results in `outputs/validation.csv` and `validation_sites.csv`.
+
+| Test | First run (preliminary) |
+|---|---|
+| Back-test: 463 converted sites, 5-fold spatial blocks, sites and 600 m around them removed from training | HeatPrint RMSE 2.67 °C, bias −0.39; snapshot model RMSE 3.05, bias −1.54; zero-change RMSE 4.27 |
+| Placebo: random stable cropland / built-up cells as fake treatment | +0.07 (−0.20…0.39) / −0.00 (−0.16…0.15) °C |
+| Unseen heatwave scene 2026-07-20 | r = 0.81 with the 2022–2026 mean anomaly; persistent hotspots: precision 0.70, recall 0.56 (base rate 0.12) |
+| Benchmark zones (team list, `docs/benchmark_zones.geojson`) | pending the file |
+
+Still planned: pre-trend placebo restricted to conversions of 2022–2023, team-checked sites
+(`docs/validation_sites.csv`), USGS ST reproduction (stretch), MODIS cross-check (stretch).
 
 ## 7. Outputs
 
-| File | Content |
-|---|---|
-| outputs/lst_summer_<year>.tif | LST °C composites, QA-masked |
-| outputs/hotspots.gpkg | hotspots with rule, persistence, observation counts |
-| outputs/district_stats.csv | mean/median/p90, hotspot area and share per district |
-| outputs/price_list.csv | °C per transition ± CI, n cells |
-| outputs/spillover.csv | ΔLST by distance |
-| outputs/validation.csv | placebo, back-test, held-out scene metrics |
-| outputs/app/ | static web app (map, time machine, Heat Receipt, proof) |
+| File | Content | Mandatory item |
+|---|---|---|
+| scenes.csv | every scene: date, sensor, clear share, city median/mean/SD, used or why not | 2, 8 |
+| lst_summer_<2024–2026>.tif | mean summer LST °C, 30 m, QA-masked | 2 |
+| lst_anomaly_recent.tif, lst_obs_count.tif | mean anomaly 2022–2026 and clear-scene count, 30 m | 2, 3 |
+| hotspot_persistence.tif | share of clear scenes in which the pixel was a hotspot | 3, 9 |
+| hotspots.gpkg | persistent hotspot polygons: rule, area, anomaly, persistence, min obs, Gi* share, district | 3 |
+| gi_star_z.tif, gi_star_cluster.tif | Gi* z and significant hot/cool clusters, 90 m | 3 |
+| hotspot_years.tif, hotspot_stability.csv | yearly hotspots 2014–2026, Jaccard overlaps | 9 |
+| district_stats.csv, district_trend.csv | district statistics; anomaly and LST per district and summer | 4 |
+| ndvi_recent.tif, albedo_recent.tif | factor layers, 30 m | 5 |
+| factors.csv, factor_models.csv | correlations, OLS with CI, SHAP; block-CV scores | 5, 6 |
+| priority_score.tif, priority_areas.gpkg/.csv | priority score and ranked priority areas | 7 |
+| lst_heldout_2026-07-20.tif | the held-out scene (validation only) | — |
+| summary_metrics.csv | headline numbers of every step (slides read from here) | — |
+| price_list.csv | DiD effect per transition with CI, naive difference, per-full-cell price, cells, ha | — |
+| receipt_prices.csv | receipt price per class with 90 % interval and its source | — |
+| spillover.csv, event_study.csv | warming by distance; yearly treated − control by event year | — |
+| district_heat_debt.csv | °C·ha implied by each district's 2018–2022 conversions | 4 |
+| validation.csv, validation_sites.csv | back-test, placebos, held-out scene, benchmarks; per-site results | — |
+| app/ | static web app (map, time machine, Heat Receipt, proof) | 1 |
+
+The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 
 ## 8. Limitations and scope decisions
 
 - LST is surface temperature at ~11:00, not air temperature or health risk.
+- WorldPop 2025 sums to 2.41 M residents inside the districts, below the official ~3.1 M:
+  resident counts are relative and likely low.
 - IO LULC errors; in-city tree loss is invisible to it (use Sentinel-2 NDVI).
 - Few cooling transitions (built → trees ≈ 6 ha); park effect relies on NDVI and the
   Yangi O'zbekiston Park case (104 ha, opened 2021) — wider uncertainty.
@@ -144,9 +197,18 @@ sensor blur (~100 m native resolution).
 |---|---|---|---|---|
 | 2026-12-05 | Adopt HeatPrint (natural-experiment heat price list + Heat Receipt + back-test) | Answers a question other teams do not; pilot shows a clear signal; strong validation story | CoolTash proposal (map + priorities + AI agent), decision panel, generic ML/SHAP map | Team; drafted by Oybek with Claude Code |
 | 2026-12-05 | No AI agent; static, serverless app | Reliable live demo, evidence over chat | LangGraph agent service | Team |
+| 2026-12-05 | Scene filter: cloud < 20 % per scene, then pixel QA and ≥ 60 % clear city pixels | More dates per summer for persistence; pixel QA removes the clouds anyway | cloud < 10 % (fewer scenes) | Oybek + Claude |
+| 2026-12-05 | Hotspot = LST ≥ mean + 1 SD per scene, persistent if hot in ≥ 50 % of ≥ 10 clear scenes 2022–2026; Gi* as a second view | Standard mean–SD rule, made robust to single hot days; Gi* adds statistical significance | single-composite percentile threshold | Oybek + Claude |
+| 2026-12-05 | Canopy and greening from Landsat NDVI, not Sentinel-2 | Same sensor and dates as LST and covers 2014–2026; IO LULC misses street trees | Sentinel-2 NDVI (2017+ only) | Oybek + Claude |
+| 2026-12-05 | 13 OSM districts incl. New Tashkent, fetched once and committed | Full current city; reproducible without Nominatim | geoBoundaries (lacks Yangihayot) | Oybek + Claude |
+| 2026-12-05 | Receipt prices from the experiments (built, water) and the NDVI model (trees, dry land); spillover from the measured distance curve | A first-difference regression with ring terms gave +0.35 °C for cropland → built against +3.4 °C measured: on-site and neighbour terms were collinear inside large sites | FD regression with ring sums (dropped) | Oybek + Claude |
+| 2026-12-05 | Receipt uses 5 classes (built, trees, irrigated green, dry open land, water) | IO LULC "rangeland" here is dry open land, not lawn; lawns behave like irrigated cropland | the 6 IO LULC classes | Oybek + Claude |
+| 2026-12-05 | Drop scenes with an unreadable band (2022-07-01 ST_QA) instead of failing | One archive file is corrupt; 83 scenes remain | stop the data step | Oybek + Claude |
+| 2026-12-05 | Cache outside the repo via `HP_DATA_DIR`; scenes pinned in `config/scenes_pinned.csv` | Large files stay out of git and OneDrive; reruns read the same scenes | committing data packs | Oybek + Claude |
 
 ## 10. AI assistance log
 
 | When | Part | Tool | Team's own work on it |
 |---|---|---|---|
 | 2026-12-05 | Idea research, prior-art search, pilot script, this design | Claude Code | Oybek directed the research, chose the idea with the team, reviewed results |
+| 2026-12-05 | Pipeline code `src/` (data step, LST, indices, land cover, hotspots, districts, factors, priority), tests, specs | Claude Code | Oybek set the plan, parameters and gates, ran and checked the outputs |
