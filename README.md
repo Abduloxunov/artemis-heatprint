@@ -29,7 +29,7 @@ Rules for this file (delete this comment before submitting):
 ```bash
 git clone https://github.com/oybekxushnazarov7-del/gis-hackathon.git
 cd gis-hackathon
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scriptsctivate
+python -m venv .venv && source .venv/bin/activate   # Windows: .venvScriptsctivate
 pip install -r requirements.txt
 ```
 
