@@ -1,4 +1,4 @@
-# System design — single source of truth
+# system design — single source of truth
 
 Every change to system behaviour, data, parameters or outputs updates this file and its
 Decision log in the same commit. README.md explains how to run; this file explains what
