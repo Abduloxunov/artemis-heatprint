@@ -150,3 +150,4 @@ sensor blur (~100 m native resolution).
 | When | Part | Tool | Team's own work on it |
 |---|---|---|---|
 | 2026-12-05 | Idea research, prior-art search, pilot script, this design | Claude Code | Oybek directed the research, chose the idea with the team, reviewed results |
+| 2026-12-05 | Mentor question draft in docs/mentor_notes.md; no answers or method changes | Codex | Dilshodbek requested preparation; team review and mentor discussion pending |
