@@ -69,6 +69,8 @@ land cover (IO LULC) + Landsat NDVI -> stable transitions 2017->2023
   `charts.js` (SVG charts), `app.js` (four screens: Map, Time machine, Heat Receipt, Proof) and
   `copy.js` (all prose, editable by the team). `python -m src.run --stage web` copies it to
   `outputs/app/` with the data; it opens from `file://` or any static server.
+  Live copy: <https://abduloxunov.github.io/gis-hackathon/>, deployed from `outputs/app/` by
+  `.github/workflows/pages.yml` on every push to main that changes it.
 
 ## 3. Data
 
@@ -250,6 +252,7 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | App: "?" About window (how it works, Challenge 3 items 1–9 and where to see them, data sources, keys; opens once on first visit); map fits the 13 districts and refits on resize until the user moves it | Judges open the app alone; the old fit left the city small after a resize | — | Oybek + Claude |
 | 2026-12-05 | App demo-proofing: overview screens (Map, Time machine, Proof) refit the 13 districts after a receipt site zoom or a panel-width change unless the user moved the map; returning to the receipt zooms back to its site; a result chip on the map shows the on-site change and the canopy needed; Esc cancels only an unfinished drawing; map credits leave room for the scale bar; a popup receipt with no mapped land says so | QA under file:// and http at 1280×720, 1440×900 and 1920×1080: the Proof panel is wider so the city was cut off, the receipt total sat below the fold on a projector, Esc wiped a finished site | keeping any earlier view; scrolling the panel | Oybek + Claude |
 | 2026-12-05 | App Proof section 7: OSM benchmark zones (headline as-expected count, hot/cool means, dot plot, exceptions named, zones on the map with tooltips, click a dot to zoom) | An independent check of the heat map that a judge can recognise (bazaars, rail yards, parks, lakes); exceptions shown, not hidden | zone outlines on the Map screen (more clutter, map clicks would fight tooltips) | Oybek + Claude |
+| 2026-12-06 | Host the app on GitHub Pages: an Actions workflow publishes `outputs/app/` on pushes to main that touch it | Judges get a link instead of a clone; the app is already static with relative paths, so no code change | Pages from a branch folder (only `/` or `/docs`, and `/docs` holds the design docs); Netlify/Vercel (extra account) | Oybek + Claude |
 
 ## 10. AI assistance log
 
@@ -260,3 +263,4 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | Natural experiments, validation, receipt reference (`src/receipt.py`), web export | Claude Code | Oybek reviewed the method changes (receipt prices, back-test baselines) and the results |
 | 2026-12-05 | Web app `app/` (engine, charts, four screens, copy) and its browser check | Claude Code | Oybek defined the four screens and the demo flow in the plan; team review of the screens pending |
 | 2026-12-05 | Benchmark zones script (`src/benchmarks.py`), benchmark test in `src/validate.py`, DESIGN/spec audit, README tables | Claude Code | Oybek asked for model-independent OSM zones; tags and sizes were chosen by Claude from that brief; team review of the zone list pending |
+| 2026-12-06 | GitHub Pages workflow (`.github/workflows/pages.yml`) and the deploy | Claude Code | Oybek asked for the deploy and approved publishing the app |
