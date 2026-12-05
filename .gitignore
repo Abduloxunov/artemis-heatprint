@@ -1,0 +1,24 @@
+# Input data packs and downloaded imagery: never committed (download steps in README)
+data/*
+!data/.gitkeep
+*.zip
+
+# Licensed imagery (Planet E&R terms forbid publishing)
+**/planet/**
+
+# Secrets
+.env
+*.key
+
+# Python / notebooks
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
