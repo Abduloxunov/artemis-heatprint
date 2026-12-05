@@ -6,7 +6,7 @@
    (gradient boosting on 2024-2026 land cover -> LST, the way existing what-if simulators work).
 2. Placebos: a pre-period test (2014-15 vs 2016-17, before any conversion) and fake treatment.
 3. Held-out scene 2026-07-20: map agreement and hotspot precision / recall on an unseen day.
-4. Benchmark zones and team-checked sites, when the files exist in docs/.
+4. Benchmark zones from OpenStreetMap (docs/benchmark_zones.geojson, built by src/benchmarks.py).
 """
 from __future__ import annotations
 
@@ -209,27 +209,43 @@ def held_out() -> list[dict]:
     ]
 
 
-def zone_stats(gdf: gpd.GeoDataFrame, a30: np.ndarray) -> list[float]:
+def zone_stats(gdf: gpd.GeoDataFrame, a30: np.ndarray) -> tuple[list[float], list[int]]:
+    """Mean of a 30 m layer over the pixels whose centre lies in each zone (edges not mixed in)."""
     from rasterio import features
 
     g = gdf.to_crs(C.CRS)
     lab = features.rasterize(((geom, i + 1) for i, geom in enumerate(g.geometry)), out_shape=a30.shape,
-                             transform=grid.geobox(C.RES_LANDSAT).transform, fill=0, all_touched=True)
-    return [float(np.nanmean(a30[lab == i + 1])) if (lab == i + 1).any() else np.nan for i in range(len(g))]
+                             transform=grid.geobox(C.RES_LANDSAT).transform, fill=0, all_touched=False)
+    means, counts = [], []
+    for i in range(len(g)):
+        v = a30[lab == i + 1]
+        v = v[np.isfinite(v)]
+        means.append(float(v.mean()) if len(v) else np.nan)
+        counts.append(int(len(v)))
+    return means, counts
 
 
 def benchmarks() -> list[dict]:
+    """OSM zones expected hot (industry, rail yards, car parks, markets) or cool (parks, forest,
+    water), chosen by src/benchmarks.py from tags and area only. Compares the 2022-2026 anomaly."""
     p = DOCS / "benchmark_zones.geojson"
     if not p.exists():
-        return [{"test": "benchmark zones", "model": "-", "note": "docs/benchmark_zones.geojson not yet provided"}]
+        return [{"test": "benchmark zones", "model": "-", "note": "docs/benchmark_zones.geojson not provided"}]
     z = gpd.read_file(p)
-    z["anomaly_c"] = zone_stats(z, lst.load()["rec_anom30"])
+    kind = z["expected"] if "expected" in z else z["type"]
+    z["anomaly_c"], z["pixels"] = zone_stats(z, lst.load()["rec_anom30"])
+    z["anomaly_c"] = z["anomaly_c"].round(2)
+    # as expected: hot zones warmer than the city median (anomaly > 0), cool zones cooler
+    z["as_expected"] = np.where(kind == "hot", z["anomaly_c"] > 0, z["anomaly_c"] < 0).astype(int)
     z.drop(columns="geometry").to_csv(C.OUT_DIR / "benchmark_zones.csv", index=False)
-    hot, cool = z[z["type"] == "hot"]["anomaly_c"], z[z["type"] == "cool"]["anomaly_c"]
-    ok = int((hot.min() > cool.max()) if len(hot) and len(cool) else 0)
-    return [{"test": "benchmark zones: every hot zone warmer than every cool zone", "model": "map",
+    hot, cool = z.loc[kind == "hot", "anomaly_c"].dropna(), z.loc[kind == "cool", "anomaly_c"].dropna()
+    pairs = float((hot.to_numpy()[:, None] > cool.to_numpy()[None, :]).mean()) if len(hot) and len(cool) else np.nan
+    miss = z[z["as_expected"] == 0]
+    note = "; ".join(f"{r.zone_id} {r['name']} ({r.anomaly_c:+.1f})" for _, r in miss.iterrows()) or "none"
+    return [{"test": "benchmark zones: OSM hot vs cool places, mean 2022-2026 anomaly", "model": "map",
              "hot_mean_c": round(float(hot.mean()), 2), "cool_mean_c": round(float(cool.mean()), 2),
-             "passed": ok, "n": len(z)}]
+             "pairs_ordered_pct": round(100 * pairs, 1), "as_expected_pct": round(100 * float(z["as_expected"].mean()), 1),
+             "passed": int(hot.min() > cool.max()), "note": f"not as expected: {note}", "n": len(z)}]
 
 
 def run() -> dict:
@@ -243,5 +259,12 @@ def run() -> dict:
     print(val.to_string(index=False))
     hp = val[(val["test"] == "back-test, all sites") & (val["model"].str.startswith("HeatPrint"))].iloc[0]
     sn = val[(val["test"] == "back-test, all sites") & (val["model"].str.startswith("Snapshot model, land cover + NDVI"))].iloc[0]
-    return {"backtest_sites": int(hp["n"]), "backtest_rmse_c": hp["rmse_c"], "backtest_r": hp["r"],
-            "snapshot_rmse_c": sn["rmse_c"], "snapshot_r": sn["r"]}
+    out = {"backtest_sites": int(hp["n"]), "backtest_rmse_c": hp["rmse_c"], "backtest_r": hp["r"],
+           "snapshot_rmse_c": sn["rmse_c"], "snapshot_r": sn["r"]}
+    bz = val[val["test"].str.startswith("benchmark zones:")]
+    if len(bz):
+        b = bz.iloc[0]
+        out.update({"benchmark_zones": int(b["n"]), "benchmark_hot_mean_c": b["hot_mean_c"],
+                    "benchmark_cool_mean_c": b["cool_mean_c"], "benchmark_as_expected_pct": b["as_expected_pct"],
+                    "benchmark_pairs_ordered_pct": b["pairs_ordered_pct"]})
+    return out

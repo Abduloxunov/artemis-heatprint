@@ -87,3 +87,18 @@ def test_persistent_mask_drops_small_specks():
     m = hotspots.persistent_mask(pers, n, np.ones((10, 10), bool))
     assert not m[1, 1] and m[5:7, 5:7].all()
     assert C.MIN_HOTSPOT_PIXELS == 3
+
+
+def test_benchmark_zones_file_is_well_formed():
+    import geopandas as gpd
+
+    z = gpd.read_file(C.ROOT / "docs" / "benchmark_zones.geojson")
+    assert {"zone_id", "name", "expected", "source"} <= set(z.columns)
+    assert set(z["expected"]) == {"hot", "cool"} and z["zone_id"].is_unique
+    assert all(10 <= (z["expected"] == k).sum() <= 15 for k in ("hot", "cool"))
+    assert z["source"].str.startswith("OSM ").all()
+    zz = z.to_crs(C.CRS)
+    inner = gpd.GeoDataFrame(geometry=zz.geometry.buffer(-1), crs=C.CRS)
+    hits = inner.sjoin(zz[["geometry"]], predicate="intersects")
+    assert (hits.index == hits["index_right"]).all()  # zones do not overlap
+    assert zz.within(grid.districts().union_all().buffer(1)).all()

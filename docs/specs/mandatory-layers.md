@@ -42,7 +42,7 @@ the direction of the effect. Both models are scored with 5-fold spatial-block CV
 ## Priority areas (item 7)
 Ranks (0–1) within the city: heat (mean anomaly), people (residents; < 5 per cell → 0),
 green deficit (1 − NDVI rank). Score = geometric mean, so a cell must score on all three.
-Priority cells: top 10 % of scores among inhabited cells that are also in the hottest
-quarter; patches of ≥ 3 cells (2.4 ha) are ranked by person-degrees = Σ residents × anomaly.
+Priority cells: inhabited cells (≥ 5 residents) in the top 10 % of scores among inhabited
+cells that are also in the hottest quarter (heat rank ≥ 0.75); patches of ≥ 3 cells (2.4 ha) are ranked by person-degrees = Σ residents × anomaly.
 Each area lists residents, anomaly, NDVI, plantable share (bare + grass + crops) and the
 share inside persistent hotspots.

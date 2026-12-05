@@ -67,7 +67,12 @@ GeoJSON FeatureCollections in EPSG:4326.
 - `sites` (points): every column of `validation_sites.csv` (`site_id`, `transition`, `from`,
   `n_cells`, `area_ha`, `block`, `fold`, `observed_c`, `predicted_c`, `price_only_c`,
   `snapshot_c`, `snapshot_ndvi_c`) plus `story` (text from the team, or null).
-- `benchmarks` (only when `docs/benchmark_zones.geojson` exists): its properties + `anomaly_c`.
+- `benchmarks` (only when `docs/benchmark_zones.geojson` exists; written by `src/benchmarks.py`):
+  `zone_id` (C01… cool, H01… hot), `name`, `expected` ("hot"/"cool"), `source` ("OSM <key>=<value>"),
+  `osm_id`, `area_ha`, `district`, plus from `outputs/benchmark_zones.csv`: `anomaly_c` (mean
+  2022–2026 anomaly, °C), `pixels`, `as_expected` (1/0). The matching summary is the
+  `validation` row whose `test` starts with "benchmark zones:" (`hot_mean_c`, `cool_mean_c`,
+  `as_expected_pct`, `pairs_ordered_pct`, `passed`, `note` naming the exceptions).
 
 ### `data/grid.js` → `HP.grid` (base64 typed arrays, length n = nx·ny unless noted)
 | key | type | meaning |

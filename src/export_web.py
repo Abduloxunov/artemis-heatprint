@@ -184,7 +184,10 @@ def vectors() -> dict:
         b = gpd.read_file(bz)
         bc = C.OUT_DIR / "benchmark_zones.csv"
         if bc.exists():
-            b["anomaly_c"] = pd.read_csv(bc)["anomaly_c"].values
+            r = pd.read_csv(bc)
+            for col in ("anomaly_c", "pixels", "as_expected"):
+                if col in r:
+                    b[col] = r[col].values
         out["benchmarks"] = gj(b)
     return out
 

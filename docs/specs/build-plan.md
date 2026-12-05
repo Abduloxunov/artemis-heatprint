@@ -13,6 +13,9 @@
 | 10:00–10:30 | Code freeze: `python -m src.run`, commit outputs | — |
 | 10:30–12:00 | Video, slides, rehearsal, submission | — |
 
+Outcome: G1–G3 passed and the code freeze is done. Cut: all stretch items, team-checked sites
+and site stories; benchmark zones were built from OSM (`src/benchmarks.py`) instead of by hand.
+
 Cut order if late: emissivity check → MODIS → New Tashkent scenarios → snapshot GBM baseline
 (zero baseline stays) → full event study → Gi*. Never cut: the 9 mandatory items, price list,
 spillover, back-test, placebo, held-out scene, receipt.

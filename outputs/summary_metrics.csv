@@ -30,5 +30,10 @@ validate,backtest_rmse_c,2.136
 validate,backtest_r,0.457
 validate,snapshot_rmse_c,1.971
 validate,snapshot_r,0.544
+validate,benchmark_zones,29.0
+validate,benchmark_hot_mean_c,2.96
+validate,benchmark_cool_mean_c,-4.52
+validate,benchmark_as_expected_pct,93.1
+validate,benchmark_pairs_ordered_pct,97.1
 export_web,web_layers,28.0
 export_web,web_data_mb,17.2
