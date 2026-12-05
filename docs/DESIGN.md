@@ -201,7 +201,7 @@ MODIS cross-check (stretch).
 | district_heat_debt.csv | °C·ha implied by each district's 2018–2022 conversions | 4 |
 | validation.csv, validation_sites.csv | back-test, placebos, held-out scene, benchmarks; per-site results | — |
 | benchmark_zones.csv | per OSM benchmark zone: expected hot/cool, area, pixels, mean anomaly, as expected | — |
-| app/ | static web app: Map (layers, district table, factors, priorities, stability), Time machine (yearly anomaly and land cover, event study), Heat Receipt (draw a site, choose a plan), Proof (back-test, placebos, price list, spillover, held-out day); data in app/data/*.js | 1 |
+| app/ | static web app: Map (layers, district table, factors, priorities, stability), Time machine (yearly anomaly and land cover, event study), Heat Receipt (draw a site, choose a plan), Proof (back-test, placebos, price list, spillover, held-out day, OSM benchmark zones); data in app/data/*.js | 1 |
 
 The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 
