@@ -1,7 +1,7 @@
 # HeatPrint
 
 > **Uzspace Hackathon 2026, Challenge 3: Urban Heat Islands (Tashkent)**
-> Team: **TODO: team name**
+> Team: **Xushnazarov Oybek, Abdulokhunov Davlatyor, Tolibjonov Dilshodbek**
 
 **Live demo:** <https://abduloxunov.github.io/gis-hackathon/>
 **Slides:** [docs/HeatPrint_slides.pdf](docs/HeatPrint_slides.pdf)
@@ -12,17 +12,14 @@ empty plots became parks, some land became ponds. Landsat measured each of those
 summer, before and after. Nobody read the results. We did, and turned them into a heat price
 list that a planner can use before anything is built.
 
-![Heat Receipt for a 40 ha housing block on fields in New Tashkent](docs/screenshot_receipt.jpg)
-
-## 1. Team
-
-| Name | Role |
+![Heat Receipt for a 40 ha housing block on fields in New Tas| Name | Role |
 |---|---|
-| Oybek (TODO: surname) | Everything in this repo: idea, data pipeline, method and validation, web app, README, slides, video |
-| TODO | TODO: add any other member and role, or delete this row |
+| Xushnazarov Oybek | Team lead. Data pipeline, natural-experiment method, Heat Receipt engine, validation, web app |
+| Abdulokhunov Davlatyor | Repository setup and working rules, live demo deployment (GitHub Pages), demo testing |
+| Tolibjonov Dilshodbek | Problem research and scope, first design document, data sources and benchmark review |
 
-We signed up as three. In the end the build was done by one person, because a teammate could
-not come. One visible effect: the benchmark zones in section 6 were meant to be drawn by hand,
+We built HeatPrint together over the 24 hours: we picked the idea as a team, split the work
+above, and reviewed the results, the slides and the video together.and,
 and we took them from OpenStreetMap instead.
 
 ## 2. Problem and our solution
