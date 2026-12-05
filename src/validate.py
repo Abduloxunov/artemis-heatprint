@@ -78,17 +78,17 @@ def observed_effect(D: E.Data, lab: np.ndarray, S: pd.DataFrame, rng) -> pd.Seri
     return pd.Series(out)
 
 
-def snapshot_model(D: E.Data, train: np.ndarray):
-    """Cross-sectional model: recent anomaly from 2023 land-cover shares + location."""
-    S23 = D.S[-1]
-
-    def feats(S):
-        return np.column_stack([S[k].ravel() for k in range(len(E.NAMES))] + [D.dist_center.ravel()])
+def snapshot_model(D: E.Data, train: np.ndarray, with_ndvi: bool):
+    """Cross-sectional model of the 2024-2026 anomaly from 2023 land-cover shares and location
+    (+ summer NDVI if with_ndvi). Predicts a change as f(after) - f(before)."""
+    def feats(S, ndvi):
+        cols = [S[k].ravel() for k in range(len(E.NAMES))] + [D.dist_center.ravel()]
+        return np.column_stack(cols + ([np.nan_to_num(ndvi.ravel())] if with_ndvi else []))
 
     m = train.ravel() & np.isfinite(D.A1.ravel())
     gbm = lgb.LGBMRegressor(n_estimators=300, learning_rate=0.05, num_leaves=31, min_child_samples=50,
-                            random_state=C.SEED, verbose=-1).fit(feats(S23)[m], D.A1.ravel()[m])
-    return lambda S: gbm.predict(feats(S))
+                            random_state=C.SEED, verbose=-1).fit(feats(D.S[-1], D.ndvi1)[m], D.A1.ravel()[m])
+    return lambda S, ndvi: gbm.predict(feats(S, ndvi))
 
 
 def backtest(D: E.Data, rng) -> tuple[pd.DataFrame, dict]:
@@ -98,47 +98,78 @@ def backtest(D: E.Data, rng) -> tuple[pd.DataFrame, dict]:
     S = S[S["site_id"].isin(obs.index)].copy()
     S["observed_c"] = S["site_id"].map(obs)
     S["fold"] = -1
-    pred, snap = {}, {}
+    pred, snap, price_only, snap2 = {}, {}, {}, {}
     for f, (_, te) in enumerate(GroupKFold(n_splits=5).split(S, groups=S["block"])):
         test_ids = S.iloc[te]["site_id"].to_numpy()
         test = np.isin(lab, test_ids)
         near = ndimage.distance_transform_edt(~test) * C.RES_CELL <= C.CONTROL_MIN_DIST_M
         M = E.estimate(D, rng, exclude=near, n_boot=C.N_DRAWS)
-        P = E.onsite(D, M["p"]).ravel()
-        snap_fn = snapshot_model(D, ~near)
-        Psnap = snap_fn(D.S[-1]) - snap_fn(D.S[0])
+        P0 = E.onsite(D, M["p"]).ravel()
+        P = P0 + E.greenery_adjust(D, M).ravel()
+        f1, f2 = snapshot_model(D, ~near, False), snapshot_model(D, ~near, True)
+        Psnap = f1(D.S[-1], D.ndvi1) - f1(D.S[0], D.ndvi0)
+        Psnap2 = f2(D.S[-1], D.ndvi1) - f2(D.S[0], D.ndvi0)
         for s in test_ids:
             m = (lab == s).ravel()
-            pred[s], snap[s] = float(P[m].mean()), float(Psnap[m].mean())
+            pred[s], snap[s], price_only[s] = float(P[m].mean()), float(Psnap[m].mean()), float(P0[m].mean())
+            snap2[s] = float(Psnap2[m].mean())
         S.loc[S["site_id"].isin(test_ids), "fold"] = f
     S["predicted_c"] = S["site_id"].map(pred).round(3)
     S["snapshot_c"] = S["site_id"].map(snap).round(3)
+    S["price_only_c"] = S["site_id"].map(price_only).round(3)
+    S["snapshot_ndvi_c"] = S["site_id"].map(snap2).round(3)
     S["observed_c"] = S["observed_c"].round(3)
     rows = []
-    for name, col in (("HeatPrint (natural experiments)", "predicted_c"), ("Snapshot model (existing simulators)", "snapshot_c")):
+    for name, col in (("HeatPrint (natural experiments)", "predicted_c"), ("HeatPrint, class prices only", "price_only_c"),
+                      ("Snapshot model, land cover (existing simulators)", "snapshot_c"),
+                      ("Snapshot model, land cover + NDVI", "snapshot_ndvi_c")):
         rows.append({"test": "back-test, all sites", "model": name, **metrics(S["observed_c"], S[col], S["n_cells"]), "n": len(S)})
     rows.append({"test": "back-test, all sites", "model": "Zero change", **metrics(S["observed_c"], np.zeros(len(S)), S["n_cells"]), "n": len(S)})
     big = S[S["n_cells"] >= 5]
-    for name, col in (("HeatPrint (natural experiments)", "predicted_c"), ("Snapshot model (existing simulators)", "snapshot_c")):
+    for name, col in (("HeatPrint (natural experiments)", "predicted_c"), ("Snapshot model, land cover (existing simulators)", "snapshot_c"),
+                      ("Snapshot model, land cover + NDVI", "snapshot_ndvi_c")):
         rows.append({"test": "back-test, sites >= 4 ha", "model": name, **metrics(big["observed_c"], big[col], big["n_cells"]), "n": len(big)})
     rows.append({"test": "back-test, sites >= 4 ha", "model": "Zero change", **metrics(big["observed_c"], np.zeros(len(big)), big["n_cells"]), "n": len(big)})
     return S, rows
 
 
+def greenery_consistency(D: E.Data, rng) -> list[dict]:
+    """Two independent estimates of the NDVI effect: eta from unchanged cells, and the slope of the
+    treated cells' DiD residual on their extra greening. Agreement supports the receipt's canopy line."""
+    M = E.estimate(D, rng, n_boot=C.N_DRAWS)
+    H = E.onsite(D, M["p"]).ravel()
+    implied = sum(D.dS_rc[i] * M["ndvi"][r] for i, r in enumerate(E.RC)).ravel()
+    dev = np.nan_to_num((D.ndvi1 - D.ndvi0).ravel()) - implied
+    ti = np.concatenate([r["_ti"] for r in M["res"].values()])
+    eff = np.concatenate([r["_eff"] for r in M["res"].values()])
+    slope = float(np.linalg.lstsq(dev[ti][:, None], eff - H[ti], rcond=None)[0][0])
+    return [{"test": "consistency: degrees C per +1 NDVI, unchanged cells (eta) vs converted cells", "model": "two estimates",
+             "effect_c": round(M["eta"], 2), "ci_low": round(float(np.percentile(M["eta_draws"], 2.5)), 2),
+             "ci_high": round(float(np.percentile(M["eta_draws"], 97.5)), 2), "note": f"converted cells: {slope:.2f}",
+             "n": int(len(ti))}]
+
+
 def placebos(D: E.Data, rng) -> list[dict]:
     rows = []
-    # 1) pre-period: 2014-2015 vs 2016-2017, before any of the 2018-2022 conversions
+    # 1) pre-trend: 2014-2015 vs 2016-2017 for cropland -> built cells whose buildings first appear in
+    #    2021-2023, i.e. >= 4 years after 2017 (the event study shows warming starts ~4 years earlier
+    #    with land clearing, so earlier conversions are not a clean pre-period)
     A, yrs = D.L["anom90"], D.L["years"]
     with np.errstate(invalid="ignore"):
         a0 = np.nanmean(A[np.isin(yrs, (2014, 2015))], axis=0)
         a1 = np.nanmean(A[np.isin(yrs, (2016, 2017))], axis=0)
+    kc, kb = E.NAMES.index("crops"), E.NAMES.index("built")
+    cand = np.flatnonzero((D.ok & (D.T[kc, kb] >= C.TREATED_MIN_FRAC)).ravel())
+    late = np.zeros(D.dA.size, bool)
+    late[cand[E.conversion_year(D, "built", cand) >= 2021]] = True
     saved = D.dA, D.ok
     D.dA, D.ok = a1 - a0, saved[1] & np.isfinite(a1 - a0)
-    r = E.did(D, "crops", "built", rng)
+    r = E.did(D, "crops", "built", rng, treated=late.reshape(D.dA.shape) & D.ok)
     D.dA, D.ok = saved
     if r:
-        rows.append({"test": "placebo: crops->built sites, 2014-15 vs 2016-17 (before conversion)", "model": "DiD",
-                     "effect_c": r["effect_c"], "ci_low": r["ci_low"], "ci_high": r["ci_high"], "n": r["n_cells"]})
+        rows.append({"test": "placebo: cropland -> built cells built 2021-23, 2014-15 vs 2016-17 (pre-trend)",
+                     "model": "DiD", "effect_c": r["effect_c"], "ci_low": r["ci_low"], "ci_high": r["ci_high"],
+                     "n": r["n_cells"]})
     # 2) fake treatment: random far, stable cropland cells labelled as converted
     for o in ("crops", "built"):
         ko = E.NAMES.index(o)
@@ -206,11 +237,11 @@ def run() -> dict:
     D = E.Data()
     S, bt = backtest(D, rng)
     S.to_csv(C.OUT_DIR / "validation_sites.csv", index=False)
-    rows = bt + placebos(D, rng) + held_out() + benchmarks()
+    rows = bt + placebos(D, rng) + greenery_consistency(D, rng) + held_out() + benchmarks()
     val = pd.DataFrame(rows)
     val.to_csv(C.OUT_DIR / "validation.csv", index=False)
     print(val.to_string(index=False))
     hp = val[(val["test"] == "back-test, all sites") & (val["model"].str.startswith("HeatPrint"))].iloc[0]
-    sn = val[(val["test"] == "back-test, all sites") & (val["model"].str.startswith("Snapshot"))].iloc[0]
+    sn = val[(val["test"] == "back-test, all sites") & (val["model"].str.startswith("Snapshot model, land cover + NDVI"))].iloc[0]
     return {"backtest_sites": int(hp["n"]), "backtest_rmse_c": hp["rmse_c"], "backtest_r": hp["r"],
             "snapshot_rmse_c": sn["rmse_c"], "snapshot_r": sn["r"]}

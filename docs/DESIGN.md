@@ -141,14 +141,22 @@ All values live in `src/config.py`; this table must match it.
 
 Code: `src/validate.py`, results in `outputs/validation.csv` and `validation_sites.csv`.
 
-| Test | First run (preliminary) |
+| Test | Result (2026-12-05 19:00, preliminary until code freeze) |
 |---|---|
-| Back-test: 463 converted sites, 5-fold spatial blocks, sites and 600 m around them removed from training | HeatPrint RMSE 2.67 °C, bias −0.39; snapshot model RMSE 3.05, bias −1.54; zero-change RMSE 4.27 |
-| Placebo: random stable cropland / built-up cells as fake treatment | +0.07 (−0.20…0.39) / −0.00 (−0.16…0.15) °C |
+| Back-test, 463 converted sites, 5-fold spatial blocks (sites + 600 m removed from training) | **HeatPrint RMSE 2.14 °C, bias −0.11, r 0.46**; class prices alone 2.67; snapshot model on land cover (how existing simulators work) 3.05, bias −1.54; zero change 4.27 |
+| Same, 113 sites ≥ 4 ha | HeatPrint RMSE 1.96, bias −0.25, r 0.60; snapshot on land cover 3.13, bias −1.86 |
+| Stronger ML baseline: snapshot LightGBM on land cover + NDVI | RMSE 1.97 (all) / 1.76 (≥ 4 ha), r 0.54 / 0.76, but bias −0.48 / −0.62: it under-predicts warming |
+| Pre-trend placebo: cropland → built cells built 2021–23, 2014–15 vs 2016–17 | +0.44 °C (−0.16…0.98) |
+| Fake treatment: random stable cropland / built-up cells | +0.02 (−0.26…0.35) / 0.00 (−0.13…0.13) °C |
+| Two estimates of the NDVI effect | η = −12.9 °C per NDVI (−13.5…−12.2) in unchanged cells; −10.6 on converted cells |
 | Unseen heatwave scene 2026-07-20 | r = 0.81 with the 2022–2026 mean anomaly; persistent hotspots: precision 0.70, recall 0.56 (base rate 0.12) |
 | Benchmark zones (team list, `docs/benchmark_zones.geojson`) | pending the file |
 
-Still planned: pre-trend placebo restricted to conversions of 2022–2023, team-checked sites
+In the back-test HeatPrint predicts each site as Σ class price × net class change plus η × the
+site's greening beyond what its class change implies (the receipt's canopy input; here the
+greenery that was actually built, from NDVI, which is independent of the thermal band).
+
+Still planned: team-checked sites
 (`docs/validation_sites.csv`), USGS ST reproduction (stretch), MODIS cross-check (stretch).
 
 ## 7. Outputs
@@ -173,7 +181,7 @@ Still planned: pre-trend placebo restricted to conversions of 2022–2023, team-
 | spillover.csv, event_study.csv | warming by distance; yearly treated − control by event year | — |
 | district_heat_debt.csv | °C·ha implied by each district's 2018–2022 conversions | 4 |
 | validation.csv, validation_sites.csv | back-test, placebos, held-out scene, benchmarks; per-site results | — |
-| app/ | static web app (map, time machine, Heat Receipt, proof) | 1 |
+| app/ | static web app (map, time machine, Heat Receipt, proof); data in app/data/*.js | 1 |
 
 The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 
@@ -204,6 +212,8 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | Receipt prices from the experiments (built, water) and the NDVI model (trees, dry land); spillover from the measured distance curve | A first-difference regression with ring terms gave +0.35 °C for cropland → built against +3.4 °C measured: on-site and neighbour terms were collinear inside large sites | FD regression with ring sums (dropped) | Oybek + Claude |
 | 2026-12-05 | Receipt uses 5 classes (built, trees, irrigated green, dry open land, water) | IO LULC "rangeland" here is dry open land, not lawn; lawns behave like irrigated cropland | the 6 IO LULC classes | Oybek + Claude |
 | 2026-12-05 | Drop scenes with an unreadable band (2022-07-01 ST_QA) instead of failing | One archive file is corrupt; 83 scenes remain | stop the data step | Oybek + Claude |
+| 2026-12-05 | Back-test adds the site's extra greening × η; report a snapshot + NDVI baseline too | The receipt asks for planned canopy, so the test should use the greenery that was built; the stronger baseline keeps the comparison honest | class prices only (r 0.26); A0/NDVI-before context terms (no gain) | Oybek + Claude |
+| 2026-12-05 | Pre-trend placebo only on conversions that appear in 2021–2023 | The event study shows warming starts ~4 years before buildings appear (land clearing) | all conversions (2016–17 is not a clean pre-period for them) | Oybek + Claude |
 | 2026-12-05 | Cache outside the repo via `HP_DATA_DIR`; scenes pinned in `config/scenes_pinned.csv` | Large files stay out of git and OneDrive; reruns read the same scenes | committing data packs | Oybek + Claude |
 
 ## 10. AI assistance log
@@ -212,3 +222,4 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 |---|---|---|---|
 | 2026-12-05 | Idea research, prior-art search, pilot script, this design | Claude Code | Oybek directed the research, chose the idea with the team, reviewed results |
 | 2026-12-05 | Pipeline code `src/` (data step, LST, indices, land cover, hotspots, districts, factors, priority), tests, specs | Claude Code | Oybek set the plan, parameters and gates, ran and checked the outputs |
+| 2026-12-05 | Natural experiments, validation, receipt reference (`src/receipt.py`), web export | Claude Code | Oybek reviewed the method changes (receipt prices, back-test baselines) and the results |

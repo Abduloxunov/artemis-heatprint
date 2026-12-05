@@ -103,9 +103,20 @@ def control_pool(D: Data, o: str, exclude=None) -> np.ndarray:
     return pool if exclude is None else pool & ~exclude
 
 
-def did(D: Data, o: str, d: str, rng, exclude=None, n_boot: int = C.N_BOOT) -> dict | None:
+def conversion_year(D: Data, d: str, cells: np.ndarray) -> np.ndarray:
+    """First land-cover year (2018-2023) in which class d covers >= 50 % of each cell (-1 if none)."""
+    lu = list(C.LULC_YEARS)
+    Sd = D.S[:, D.k(d)].reshape(len(lu), -1)[:, cells]
+    out = np.full(len(cells), -1)
+    for t in range(1, len(lu)):
+        out[(out < 0) & (Sd[t] >= 0.5) & (Sd[t - 1] < 0.5)] = lu[t]
+    return out
+
+
+def did(D: Data, o: str, d: str, rng, exclude=None, n_boot: int = C.N_BOOT, treated=None) -> dict | None:
     io_, id_ = D.k(o), D.k(d)
-    treated = D.ok & (D.T[io_, id_] >= C.TREATED_MIN_FRAC)
+    if treated is None:
+        treated = D.ok & (D.T[io_, id_] >= C.TREATED_MIN_FRAC)
     if exclude is not None:
         treated &= ~exclude
     pool = control_pool(D, o, exclude)
@@ -184,6 +195,15 @@ def onsite(D: Data, p: dict) -> np.ndarray:
     return sum(p[r] * D.dS_rc[i] for i, r in enumerate(RC))
 
 
+def greenery_adjust(D: Data, M: dict) -> np.ndarray:
+    """How much greener or greyer each changed cell became than its class change implies, priced
+    with eta. In the receipt this is the canopy the user plans; in the back-test it is the
+    greenery that was actually built (measured NDVI, independent of the thermal band)."""
+    implied = sum(D.dS_rc[i] * M["ndvi"][r] for i, r in enumerate(RC))
+    dN = np.nan_to_num(D.ndvi1 - D.ndvi0)
+    return np.where(D.conv >= 0.05, M["eta"] * (dN - implied), 0.0)
+
+
 def spillover(D: Data, rng) -> pd.DataFrame:
     """Unchanged cells by distance to new built-up land vs matched unchanged cells >= 1 km away."""
     kb = D.k("built")
@@ -219,17 +239,12 @@ def event_study(D: Data, res: dict) -> pd.DataFrame:
     """Yearly treated-minus-matched-control anomaly by years since the conversion first appears in
     the annual land cover (2018-2023). Flat before 0 and a step after it supports a causal reading."""
     AY = D.L["anom_years"].reshape(len(C.YEARS), -1)
-    lu_years = list(C.LULC_YEARS)
     rows = []
     for tr in ("crops->built", "crops->water", "crops->grass"):
         if tr not in res:
             continue
         r = res[tr]
-        Sd = D.S[:, D.k(r["to"])].reshape(len(lu_years), -1)[:, r["_ti"]]
-        conv_year = np.full(len(r["_ti"]), -1)
-        for t in range(1, len(lu_years)):
-            first = (conv_year < 0) & (Sd[t] >= 0.5) & (Sd[t - 1] < 0.5)
-            conv_year[first] = lu_years[t]
+        conv_year = conversion_year(D, r["to"], r["_ti"])
         with np.errstate(invalid="ignore"):
             diff = AY[:, r["_ti"]] - np.nanmean(AY[:, r["_cj"]], axis=2)
         for yi, y in enumerate(C.YEARS):
