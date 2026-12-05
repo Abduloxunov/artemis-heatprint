@@ -24,29 +24,31 @@ Rules for this file (delete this comment before submitting):
 
 ## 3. Quick start (reproduce our results)
 
-**Requirements:** Python 3.x, ~X GB disk, no paid accounts.
+**Requirements:** Python 3.11+, ~1 GB disk, internet (Microsoft Planetary Computer, WorldPop), no accounts or keys.
 
 ```bash
-git clone <repo-url>
-cd <repo>
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+git clone https://github.com/oybekxushnazarov7-del/gis-hackathon.git
+cd gis-hackathon
+python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scriptsctivate
 pip install -r requirements.txt
 ```
 
-**Get the data** (not committed, see `.gitignore`):
+**Get the data** (not committed; cached in `data/`, or set `HP_DATA_DIR` to another folder):
 
-1. Download `<pack>.zip` from <link>.
-2. Unzip into `data/` so that `data/01_aoi/pilot_boundary.gpkg` exists.
+```bash
+python -m src.fetch        # pinned scenes from config/scenes_pinned.csv, ~550 MB
+```
 
 **Run:**
 
 ```bash
 python -m src.run          # writes everything in outputs/
+pytest -q                  # optional checks
 ```
 
-**Open the prototype:** <how: `streamlit run app.py` / open `outputs/map.html` / notebook>
+**Open the prototype:** open `outputs/app/index.html` in a browser (no server needed; only the basemap needs internet).
 
-Expected runtime: ~X min on a normal laptop.
+Expected runtime: <fill in after the clean-clone test>.
 
 ## 4. Results
 
