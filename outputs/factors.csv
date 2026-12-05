@@ -1,0 +1,8 @@
+factor,label,spearman_rho,ols_c_per_sd,ols_ci_low,ols_ci_high,ols_c_per_unit,unit,vif,shap_mean_abs_c,shap_direction
+ndvi,"Vegetation, summer NDVI",-0.741,-2.238,-2.524,-1.94,-1.497,per +0.1 NDVI,1.89,1.846,cooler as it rises
+dist_center_km,Distance to the city centre (km),-0.368,-0.113,-0.362,0.133,-0.023,per +1 km,2.07,0.413,cooler as it rises
+water_dist_km,Distance to open water (km),0.189,0.34,0.187,0.5,0.224,per +1 km,1.14,0.352,warmer as it rises
+albedo,Surface albedo (Liang 2001),0.263,0.237,-0.023,0.472,0.428,per +0.05 albedo,1.17,0.252,cooler as it rises
+elevation_m,"Elevation, Copernicus DEM (m)",-0.156,-0.099,-0.264,0.058,-0.033,per +10 m,1.16,0.221,cooler as it rises
+pop_density,"Residents per ha, WorldPop 2025",0.387,-0.043,-0.197,0.091,-0.095,per +100 residents/ha,1.67,0.22,cooler as it rises
+built_pct,"Built-up share, IO LULC 2023 (%)",0.453,-0.046,-0.318,0.234,-0.01,per +10 % built,2.37,0.18,cooler as it rises

@@ -21,6 +21,6 @@ window.HP_COPY = {
   },
   proof: {
     title: "Why trust the receipt",
-    intro: "Every price is tested on places the model never saw, against fake treatments that should show nothing, and on a heatwave day kept out of all calculations.",
+    intro: "Every price is tested on places the model never saw, against fake treatments that should show nothing, and on a hot summer day kept out of all calculations.",
   },
 };

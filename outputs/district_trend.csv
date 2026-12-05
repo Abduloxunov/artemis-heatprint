@@ -1,0 +1,170 @@
+district,year,anomaly_mean_c,lst_mean_c
+Almazar,2014,0.57,43.02
+Bektemir,2014,0.25,42.72
+Chilanzar,2014,-0.77,41.73
+Mirabad,2014,1.13,43.59
+Mirzo Ulugbek,2014,-0.76,41.74
+New Tashkent,2014,-1.57,40.89
+Sergeli,2014,1.63,44.07
+Shaykhantahur,2014,0.65,43.11
+Uchtepa,2014,0.07,42.54
+Yakkasaray,2014,0.69,43.2
+Yangihayot,2014,-1.48,40.95
+Yashnabad,2014,0.62,43.06
+Yunusabad,2014,-0.66,41.83
+Almazar,2015,0.59,43.64
+Bektemir,2015,0.58,43.61
+Chilanzar,2015,-0.78,42.36
+Mirabad,2015,1.07,44.09
+Mirzo Ulugbek,2015,-1.08,42.0
+New Tashkent,2015,-1.77,41.19
+Sergeli,2015,1.88,44.88
+Shaykhantahur,2015,0.85,43.84
+Uchtepa,2015,0.12,43.15
+Yakkasaray,2015,0.61,43.83
+Yangihayot,2015,-1.25,41.73
+Yashnabad,2015,0.5,43.53
+Yunusabad,2015,-0.61,42.55
+Almazar,2016,0.79,44.67
+Bektemir,2016,-0.24,43.02
+Chilanzar,2016,-1.1,42.57
+Mirabad,2016,1.07,44.21
+Mirzo Ulugbek,2016,-0.9,42.49
+New Tashkent,2016,-1.69,41.34
+Sergeli,2016,1.77,45.08
+Shaykhantahur,2016,0.9,44.77
+Uchtepa,2016,-0.26,43.57
+Yakkasaray,2016,0.53,43.82
+Yangihayot,2016,-1.42,42.25
+Yashnabad,2016,0.72,43.77
+Yunusabad,2016,-0.68,43.21
+Almazar,2017,0.12,41.65
+Bektemir,2017,0.07,41.56
+Chilanzar,2017,-1.02,40.5
+Mirabad,2017,0.94,42.44
+Mirzo Ulugbek,2017,-1.52,40.05
+New Tashkent,2017,-1.89,39.62
+Sergeli,2017,1.89,43.4
+Shaykhantahur,2017,0.69,42.2
+Uchtepa,2017,-0.24,41.33
+Yakkasaray,2017,0.61,42.13
+Yangihayot,2017,-0.08,41.42
+Yashnabad,2017,0.91,42.42
+Yunusabad,2017,-1.18,40.4
+Almazar,2018,0.15,42.69
+Bektemir,2018,0.15,42.6
+Chilanzar,2018,-1.07,41.56
+Mirabad,2018,0.52,42.99
+Mirzo Ulugbek,2018,-1.1,41.49
+New Tashkent,2018,-1.84,40.59
+Sergeli,2018,1.6,44.03
+Shaykhantahur,2018,0.59,43.05
+Uchtepa,2018,-0.09,42.46
+Yakkasaray,2018,0.07,42.71
+Yangihayot,2018,0.2,42.6
+Yashnabad,2018,0.57,43.04
+Yunusabad,2018,-0.79,41.91
+Almazar,2019,0.3,41.91
+Bektemir,2019,0.31,41.84
+Chilanzar,2019,-1.03,40.52
+Mirabad,2019,0.42,41.91
+Mirzo Ulugbek,2019,-1.24,40.33
+New Tashkent,2019,-2.18,39.28
+Sergeli,2019,1.41,42.95
+Shaykhantahur,2019,0.98,42.46
+Uchtepa,2019,0.44,41.93
+Yakkasaray,2019,0.2,41.76
+Yangihayot,2019,0.56,42.04
+Yashnabad,2019,0.82,42.34
+Yunusabad,2019,-0.82,40.82
+Almazar,2020,-0.09,42.18
+Bektemir,2020,0.51,42.46
+Chilanzar,2020,-1.21,41.22
+Mirabad,2020,0.43,42.37
+Mirzo Ulugbek,2020,-1.29,40.85
+New Tashkent,2020,-2.19,39.64
+Sergeli,2020,1.78,43.84
+Shaykhantahur,2020,0.59,42.62
+Uchtepa,2020,0.15,42.18
+Yakkasaray,2020,0.09,42.26
+Yangihayot,2020,0.86,42.85
+Yashnabad,2020,0.85,42.86
+Yunusabad,2020,-1.04,41.22
+Almazar,2021,0.49,42.27
+Bektemir,2021,0.02,41.96
+Chilanzar,2021,-0.9,40.97
+Mirabad,2021,0.28,42.02
+Mirzo Ulugbek,2021,-1.45,40.74
+New Tashkent,2021,-2.79,39.26
+Sergeli,2021,1.87,43.63
+Shaykhantahur,2021,0.82,42.57
+Uchtepa,2021,0.43,42.22
+Yakkasaray,2021,-0.05,41.8
+Yangihayot,2021,0.95,42.73
+Yashnabad,2021,1.11,43.02
+Yunusabad,2021,-0.96,41.06
+Almazar,2022,0.08,42.25
+Bektemir,2022,-0.08,42.14
+Chilanzar,2022,-1.01,41.17
+Mirabad,2022,0.15,42.34
+Mirzo Ulugbek,2022,-1.25,40.93
+New Tashkent,2022,-2.62,39.52
+Sergeli,2022,1.66,43.84
+Shaykhantahur,2022,0.66,42.84
+Uchtepa,2022,0.21,42.4
+Yakkasaray,2022,0.09,42.28
+Yangihayot,2022,0.33,42.5
+Yashnabad,2022,1.13,43.33
+Yunusabad,2022,-0.65,41.53
+Almazar,2023,0.73,44.04
+Bektemir,2023,-0.74,42.54
+Chilanzar,2023,-1.15,42.04
+Mirabad,2023,0.31,43.61
+Mirzo Ulugbek,2023,-1.11,42.23
+New Tashkent,2023,-2.99,40.3
+Sergeli,2023,1.96,45.11
+Shaykhantahur,2023,1.23,44.49
+Uchtepa,2023,0.74,44.03
+Yakkasaray,2023,0.03,43.5
+Yangihayot,2023,-0.25,42.73
+Yashnabad,2023,1.14,44.51
+Yunusabad,2023,-0.27,43.05
+Almazar,2024,0.74,44.36
+Bektemir,2024,-0.66,43.0
+Chilanzar,2024,-0.98,42.66
+Mirabad,2024,0.47,44.09
+Mirzo Ulugbek,2024,-1.52,42.11
+New Tashkent,2024,-3.07,40.56
+Sergeli,2024,2.05,45.67
+Shaykhantahur,2024,1.23,44.85
+Uchtepa,2024,0.78,44.44
+Yakkasaray,2024,0.07,43.72
+Yangihayot,2024,-0.57,43.05
+Yashnabad,2024,0.97,44.6
+Yunusabad,2024,-0.49,43.15
+Almazar,2025,0.49,45.99
+Bektemir,2025,-0.9,44.6
+Chilanzar,2025,-1.31,44.2
+Mirabad,2025,0.0,45.5
+Mirzo Ulugbek,2025,-1.71,43.79
+New Tashkent,2025,-2.78,42.72
+Sergeli,2025,1.81,47.3
+Shaykhantahur,2025,0.75,46.24
+Uchtepa,2025,0.42,45.92
+Yakkasaray,2025,-0.46,45.04
+Yangihayot,2025,0.65,46.15
+Yashnabad,2025,0.65,46.15
+Yunusabad,2025,-0.65,44.85
+Almazar,2026,0.69,43.87
+Bektemir,2026,-0.44,42.69
+Chilanzar,2026,-1.0,42.21
+Mirabad,2026,0.22,43.33
+Mirzo Ulugbek,2026,-1.67,41.52
+New Tashkent,2026,-3.1,40.07
+Sergeli,2026,2.04,45.22
+Shaykhantahur,2026,1.22,44.39
+Uchtepa,2026,0.7,43.9
+Yakkasaray,2026,0.04,43.25
+Yangihayot,2026,1.32,44.49
+Yashnabad,2026,0.56,43.72
+Yunusabad,2026,-0.53,42.66

@@ -1,0 +1,6 @@
+receipt_class,price_c_per_cell,ci_low,ci_high,typical_ndvi,source
+built,4.064,3.458,4.701,0.237,measured: crops->built
+trees,-3.348,-3.469,-3.178,0.721,NDVI model: eta x (NDVI trees - NDVI irrigated)
+irrigated,0.0,0.0,0.0,0.461,reference
+dry,2.976,2.824,3.083,0.229,NDVI model: eta x (NDVI dry - NDVI irrigated)
+water,-2.79,-4.852,-1.123,0.173,measured: crops->water

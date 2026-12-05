@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HeatPrint — Tashkent</title>
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="s-map">
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true"></span><b>HeatPrint</b><span class="tagline" id="tagline"></span></div>
+  <nav class="tabs" id="tabs">
+    <button data-screen="map" class="active" title="Key 1">Map</button>
+    <button data-screen="time" title="Key 2">Time machine</button>
+    <button data-screen="receipt" title="Key 3">Heat Receipt</button>
+    <button data-screen="proof" title="Key 4">Proof</button>
+  </nav>
+</header>
+<main>
+  <div id="mapwrap">
+    <div id="map"></div>
+    <div class="year-big" id="year-big" hidden></div>
+    <div class="timebar" id="timebar" hidden>
+      <button class="play" id="t-play" title="Play / pause (space)">▶</button>
+      <input type="range" id="t-year" min="2014" max="2026" step="1" value="2026">
+      <div class="seg" id="t-mode">
+        <button data-mode="heat" class="on">Heat</button>
+        <button data-mode="lulc">Land cover</button>
+      </div>
+    </div>
+    <div class="maphint" id="maphint" hidden></div>
+    <div class="maplegend" id="maplegend" hidden></div>
+  </div>
+  <aside id="panel">
+    <section data-screen="map" id="p-map"></section>
+    <section data-screen="time" id="p-time" hidden></section>
+    <section data-screen="receipt" id="p-receipt" hidden></section>
+    <section data-screen="proof" id="p-proof" hidden></section>
+  </aside>
+</main>
+<div id="loading">Loading Tashkent…</div>
+<script src="vendor/leaflet/leaflet.js"></script>
+<script src="data/meta.js"></script>
+<script src="data/layers.js"></script>
+<script src="data/vectors.js"></script>
+<script src="data/grid.js"></script>
+<script src="data/model.js"></script>
+<script src="copy.js"></script>
+<script src="engine.js"></script>
+<script src="charts.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

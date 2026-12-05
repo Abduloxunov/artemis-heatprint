@@ -228,6 +228,7 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | All app prose in `app/copy.js`; numbers in the text come from the data files | The non-developers edit wording without touching code; a re-run cannot leave stale numbers | prose inside app.js | Oybek + Claude |
 | 2026-12-05 | Receipt neighbours: each site cell stamps a disk of the last spill band; distances cached per site, sliders only rescale | A pairwise site × ring search froze the page for seconds on big or odd-shaped sites; now ~10 ms per update | per-update ring search | Oybek + Claude |
 | 2026-12-05 | App robustness: map keyboard off (arrows/space drive the Time machine), receipt errors caught and shown, shares normalised, tooltips cleared on screen change | Found in a review of demo-breaking paths | — | Oybek + Claude |
+| 2026-12-05 | Example receipt site must lie wholly inside New Tashkent; Proof intro says "hot summer day" | The old example straddled the district edge ("outside city limits"); the held-out day ranks 10th of 80, not a heatwave | — | Oybek + Claude |
 
 ## 10. AI assistance log
 

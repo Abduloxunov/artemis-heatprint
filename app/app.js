@@ -676,7 +676,8 @@
       }
       let best = -1, br = 0, bc = 0;
       for (let r = 0; r + w <= ny; r++) for (let c = 0; c + w <= nx; c++) {
-        if (code && D.district[(r + (w >> 1)) * nx + c + (w >> 1)] !== code) continue;
+        if (code && [[0, 0], [0, w - 1], [w - 1, 0], [w - 1, w - 1], [w >> 1, w >> 1]]
+          .some(([dr, dc]) => D.district[(r + dr) * nx + c + dc] !== code)) continue;  // whole block inside the district
         const s = sat[(r + w) * (nx + 1) + c + w] - sat[r * (nx + 1) + c + w] - sat[(r + w) * (nx + 1) + c] + sat[r * (nx + 1) + c];
         if (s > best) { best = s; br = r; bc = c; }
       }

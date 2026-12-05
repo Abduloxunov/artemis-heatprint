@@ -1,0 +1,6 @@
+transition,from,to,effect_c,ci_low,ci_high,naive_c,mean_share_converted,per_full_cell_c,n_cells,area_ha,n_blocks,n_control_pool
+crops->built,crops,built,3.358,2.75,3.959,3.147,0.826,4.064,2244,1502.1,154,18234
+crops->grass,crops,grass,4.239,2.841,5.509,3.157,0.811,5.227,449,294.9,53,18234
+crops->water,crops,water,-2.28,-4.112,-0.701,-2.609,0.817,-2.79,103,68.2,12,18234
+built->crops,built,crops,0.521,-1.06,1.561,0.014,0.723,0.721,43,25.2,21,30362
+built->grass,built,grass,1.993,0.375,4.03,1.722,0.706,2.822,31,17.7,10,30362
