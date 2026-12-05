@@ -73,8 +73,7 @@ def fetch() -> gpd.GeoDataFrame:
                 continue
             if len(taken) and taken.intersects(r.geometry.buffer(30)).any():
                 continue  # one place, one zone; a 30 m gap keeps the Landsat pixels apart
-            name = r.get("name:en") if isinstance(r.get("name:en"), str) else r.get("name")
-            chosen.append({"expected": expected, "name": name if isinstance(name, str) else f"unnamed {v}",
+            chosen.append({"expected": expected, "name": latin_name(r, v),
                            "source": f"OSM {k}={v}", "osm_id": f"{r['element']}/{r['id']}",
                            "area_ha": round(float(r["area_ha"]), 1), "geometry": r.geometry})
             taken = pd.concat([taken, gpd.GeoSeries([r.geometry], crs=C.CRS)], ignore_index=True)
@@ -86,6 +85,15 @@ def fetch() -> gpd.GeoDataFrame:
                             zip(z.groupby("expected").cumcount(), z["expected"])])
     z["geometry"] = z.geometry.simplify(5, preserve_topology=True)
     return z
+
+
+def latin_name(r, v: str) -> str:
+    """English or Uzbek Latin OSM name; a plain English label when only a Cyrillic name exists."""
+    for key in ("name:en", "name:uz-Latn", "name:uz", "name"):
+        n = r.get(key)
+        if isinstance(n, str) and n.strip() and not any("Ѐ" <= ch <= "ӿ" for ch in n):
+            return n.strip()
+    return f"unnamed {v}"
 
 
 def main() -> None:
