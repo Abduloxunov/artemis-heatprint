@@ -7,9 +7,11 @@ and retain a summary and link here.
 
 Last updated: 2026-12-05 by Oybek (drafted with Claude Code).
 
-**Status: building.** The team chose HeatPrint on 2026-12-05. The data step and the mandatory
-layers are implemented (`src/`); the natural-experiment engine, validation and app are in
-progress. Build order and gates: [docs/specs/build-plan.md](specs/build-plan.md).
+**Status: building.** The team chose HeatPrint on 2026-12-05. Implemented: the data step, the
+mandatory layers, the natural experiments, validation, the Heat Receipt (Python reference + JS)
+and the static app with its four screens. Still open: the team's benchmark zones and site
+stories, README run commands, code freeze. Build order and gates:
+[docs/specs/build-plan.md](specs/build-plan.md).
 
 ## 1. Goal and user
 
@@ -39,7 +41,7 @@ the results. We did."*
 
 ```
 STAC (Planetary Computer) -> LST stack + QA mask -> per-scene anomaly -> summer composites
-land cover (IO LULC, Sentinel-2 NDVI) -> stable transitions 2017->2023
+land cover (IO LULC) + Landsat NDVI -> stable transitions 2017->2023
             \___________________ 90 m analysis grid ___________________/
                                    |
           mandatory layers (hotspots, districts, factors, persistence) -> outputs/
@@ -59,6 +61,10 @@ land cover (IO LULC, Sentinel-2 NDVI) -> stable transitions 2017->2023
   land cover at 10 m, analysis cells at 90 m (3×3 Landsat, 9×9 land-cover pixels).
 - Cache: `HP_DATA_DIR` (default `./data`, never committed); scene list pinned in
   `config/scenes_pinned.csv` so a rerun reads exactly the same scenes.
+- App: `app/` is plain HTML/JS with Leaflet 1.9 vendored; `engine.js` (UTM 42N, receipt),
+  `charts.js` (SVG charts), `app.js` (four screens: Map, Time machine, Heat Receipt, Proof) and
+  `copy.js` (all prose, editable by the team). `python -m src.run --stage web` copies it to
+  `outputs/app/` with the data; it opens from `file://` or any static server.
 
 ## 3. Data
 
@@ -181,7 +187,7 @@ Still planned: team-checked sites
 | spillover.csv, event_study.csv | warming by distance; yearly treated − control by event year | — |
 | district_heat_debt.csv | °C·ha implied by each district's 2018–2022 conversions | 4 |
 | validation.csv, validation_sites.csv | back-test, placebos, held-out scene, benchmarks; per-site results | — |
-| app/ | static web app (map, time machine, Heat Receipt, proof); data in app/data/*.js | 1 |
+| app/ | static web app: Map (layers, district table, factors, priorities, stability), Time machine (yearly anomaly and land cover, event study), Heat Receipt (draw a site, choose a plan), Proof (back-test, placebos, price list, spillover, held-out day); data in app/data/*.js | 1 |
 
 The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 
@@ -215,6 +221,11 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | Back-test adds the site's extra greening × η; report a snapshot + NDVI baseline too | The receipt asks for planned canopy, so the test should use the greenery that was built; the stronger baseline keeps the comparison honest | class prices only (r 0.26); A0/NDVI-before context terms (no gain) | Oybek + Claude |
 | 2026-12-05 | Pre-trend placebo only on conversions that appear in 2021–2023 | The event study shows warming starts ~4 years before buildings appear (land clearing) | all conversions (2016–17 is not a clean pre-period for them) | Oybek + Claude |
 | 2026-12-05 | Cache outside the repo via `HP_DATA_DIR`; scenes pinned in `config/scenes_pinned.csv` | Large files stay out of git and OneDrive; reruns read the same scenes | committing data packs | Oybek + Claude |
+| 2026-12-05 | Developer 1 builds the app shell now instead of waiting for developer 2 | Developer 2 had not joined yet and the demo is 30 % of the score; developer 2 can polish it | waiting until 23:00 with sample data | Oybek + Claude |
+| 2026-12-05 | Basemap: Esri Light Gray Canvas and World Imagery (labels on top of the heat layers) | CARTO tiles now answer "API key required"; Esri tiles need no key | CARTO Positron, OSM standard tiles (too busy under heat colours) | Oybek + Claude |
+| 2026-12-05 | Own UTM 42N code in `engine.js`, no proj4 | One less dependency; checked against pyproj in `check_engine.js` (run by pytest) | proj4js | Oybek + Claude |
+| 2026-12-05 | Held-out day shown as that day's anomaly, on the same scale as the 2022–2026 anomaly map | Its raw LST (city median 46.8 °C) saturates the summer LST scale; the anomaly is what the hotspot test compares | raw LST layer | Oybek + Claude |
+| 2026-12-05 | All app prose in `app/copy.js`; numbers in the text come from the data files | The non-developers edit wording without touching code; a re-run cannot leave stale numbers | prose inside app.js | Oybek + Claude |
 
 ## 10. AI assistance log
 
@@ -223,3 +234,4 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | Idea research, prior-art search, pilot script, this design | Claude Code | Oybek directed the research, chose the idea with the team, reviewed results |
 | 2026-12-05 | Pipeline code `src/` (data step, LST, indices, land cover, hotspots, districts, factors, priority), tests, specs | Claude Code | Oybek set the plan, parameters and gates, ran and checked the outputs |
 | 2026-12-05 | Natural experiments, validation, receipt reference (`src/receipt.py`), web export | Claude Code | Oybek reviewed the method changes (receipt prices, back-test baselines) and the results |
+| 2026-12-05 | Web app `app/` (engine, charts, four screens, copy) and its browser check | Claude Code | Oybek defined the four screens and the demo flow in the plan; team review of the screens pending |

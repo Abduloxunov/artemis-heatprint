@@ -77,8 +77,14 @@ def png_layer(arr: np.ndarray, res: int, name: str, cmap, vmin: float, vmax: flo
     dst = np.full((dh, dw), np.nan, "float32")
     reproject(arr.astype("float32"), dst, src_transform=src_tr, src_crs=C.CRS, dst_transform=dst_tr,
               dst_crs="EPSG:3857", resampling=Resampling.nearest, src_nodata=np.nan, dst_nodata=np.nan)
-    rgba = cmap(Normalize(vmin, vmax, clip=True)(np.nan_to_num(dst, nan=vmin)))
-    alpha = np.isfinite(dst).astype(float) * 0.85
+    if isinstance(cmap, dict):  # categorical: code -> hex colour
+        rgba = np.zeros((*dst.shape, 4))
+        for code, hexc in cmap.items():
+            rgba[dst == code] = matplotlib.colors.to_rgba(hexc)
+        alpha = (rgba[..., 3] > 0) * 0.85
+    else:
+        rgba = cmap(Normalize(vmin, vmax, clip=True)(np.nan_to_num(dst, nan=vmin)))
+        alpha = np.isfinite(dst).astype(float) * 0.85
     if min_alpha_value is not None:
         alpha[np.nan_to_num(dst, nan=-1e9) < min_alpha_value] = 0
     rgba[..., 3] = alpha
@@ -121,14 +127,29 @@ def layers(L: dict) -> tuple[list, dict]:
                                     colormaps["Reds"], 0, 1, min_alpha_value=0.15)})
     ho = C.DERIVED_DIR / "held_out.npz"
     if ho.exists():
-        v = np.where(city30, np.load(ho)["lst"], np.nan)
-        out.append({"id": "heldout", "label": f"Unseen heatwave day {C.HELD_OUT_DATE}", "legend": "lst", "group": "Proof",
-                    "file": "layers/heldout.png", "bounds": png_layer(v, C.RES_LANDSAT, "heldout", heat, lo, hi)})
+        v = np.where(city30, np.load(ho)["anom"], np.nan)  # same scale as the recent anomaly map
+        out.append({"id": "heldout", "label": f"Unseen day {C.HELD_OUT_DATE}: heat anomaly", "legend": "anomaly", "group": "Proof",
+                    "file": "layers/heldout.png", "bounds": png_layer(v, C.RES_LANDSAT, "heldout", DIVERGING, -6, 6)})
     with rasterio.open(C.OUT_DIR / "ndvi_recent.tif") as src:
         nd = src.read(1)
     out.append({"id": "ndvi", "label": "Vegetation (summer NDVI)", "legend": "ndvi", "group": "Factors",
                 "file": "layers/ndvi.png", "bounds": png_layer(np.where(city30, nd, np.nan), C.RES_LANDSAT, "ndvi",
                                                                colormaps["Greens"], 0, 0.7)})
+    for i, y in enumerate(C.YEARS):  # time machine: yearly mean anomaly, 90 m
+        a = L["anom_years"][i]
+        if np.isfinite(a[city90]).mean() < 0.5:
+            continue
+        out.append({"id": f"anom{y}", "label": f"Heat anomaly, summer {y}", "legend": "anomaly", "group": "Time",
+                    "year": y, "file": f"layers/anom{y}.png",
+                    "bounds": png_layer(np.where(city90, a, np.nan), C.RES_CELL, f"anom{y}", DIVERGING, -6, 6)})
+    maj = landcover.load()["majority"]
+    for i, y in enumerate(C.LULC_YEARS):
+        out.append({"id": f"lulc{y}", "label": f"Land cover {y} (IO LULC, majority per 90 m cell)", "legend": "lulc",
+                    "group": "Time", "year": y, "file": f"layers/lulc{y}.png",
+                    "bounds": png_layer(np.where(city90, maj[i], np.nan).astype("float32"), C.RES_CELL, f"lulc{y}",
+                                        LULC_COLORS, 0, 1)})
+    legends["lulc"] = {"categories": [{"code": k, "color": v, "label": l} for (k, v), l in zip(
+        LULC_COLORS.items(), ["Water", "Trees", "Crops (irrigated)", "Built-up", "Bare", "Rangeland (dry)"])]}
     pr = np.load(C.DERIVED_DIR / "priority.npz")["score"]
     out.append({"id": "priority", "label": "Cooling priority score", "legend": "priority", "group": "Action",
                 "file": "layers/priority.png", "bounds": png_layer(np.where(city90, pr, np.nan), C.RES_CELL, "priority",
@@ -145,7 +166,7 @@ def gj(gdf: gpd.GeoDataFrame, simplify_m: float = 0) -> dict:
 
 
 def vectors() -> dict:
-    d = grid.districts()[["district", "geometry"]]
+    d = grid.districts()[["district", "code", "geometry"]]
     stats = pd.read_csv(C.OUT_DIR / "district_stats.csv")
     debt = pd.read_csv(C.OUT_DIR / "district_heat_debt.csv")
     d = d.merge(stats, on="district", how="left").merge(debt, on="district", how="left")
@@ -214,6 +235,10 @@ def model() -> dict:
         "eventStudy": pd.read_csv(C.OUT_DIR / "event_study.csv").to_dict("records"),
         "presets": PRESETS,
         "validation": val.where(val.notna(), None).to_dict("records"),
+        "factors": pd.read_csv(C.OUT_DIR / "factors.csv").to_dict("records"),
+        "factorModels": pd.read_csv(C.OUT_DIR / "factor_models.csv").to_dict("records"),
+        "stability": pd.read_csv(C.OUT_DIR / "hotspot_stability.csv").to_dict("records"),
+        "receiptPrices": pd.read_csv(C.OUT_DIR / "receipt_prices.csv").to_dict("records"),
     }
 
 
@@ -228,13 +253,17 @@ def run() -> dict:
     h, w = grid.shape(C.RES_CELL)
     x0, _, _, y1 = grid.bounds()
     scenes = pd.read_csv(C.OUT_DIR / "scenes.csv")
+    by_heat = scenes.sort_values("city_median", ascending=False).reset_index(drop=True)
+    hd = by_heat.index[by_heat["date"].astype(str) == C.HELD_OUT_DATE]
     write_js("meta", "meta", {
         "title": "HeatPrint — Tashkent", "bbox4326": grid.lonlat_bbox(),
         "grid": {"crs": C.CRS, "proj4": "+proj=utm +zone=42 +datum=WGS84 +units=m +no_defs",
                  "x0": x0, "y1": y1, "dx": C.RES_CELL, "nx": w, "ny": h},
         "years": list(C.YEARS), "lulcYears": list(C.LULC_YEARS), "classes": list(E.RC),
         "classColors": CLASS_COLORS, "classLabels": CLASS_LABELS, "lulcColors": LULC_COLORS,
-        "scenes": {"used": int(scenes["used"].sum()), "heldOut": C.HELD_OUT_DATE},
+        "scenes": {"used": int(scenes["used"].sum()), "total": len(scenes), "heldOut": C.HELD_OUT_DATE,
+                   "heldOutMedianC": float(by_heat.loc[hd[0], "city_median"]) if len(hd) else None,
+                   "heldOutRank": int(hd[0]) + 1 if len(hd) else None, "medianC": float(scenes["city_median"].median())},
         "legends": legends,
         "summary": pd.read_csv(C.OUT_DIR / "summary_metrics.csv").to_dict("records"),
     })

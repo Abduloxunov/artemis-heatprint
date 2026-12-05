@@ -41,3 +41,14 @@ def test_json_cases_match_python():
 def test_scenario_must_sum_to_one():
     with pytest.raises(ValueError):
         receipt(np.ones((2, 2), bool), np.zeros((5, 2, 2)), {"built": 0.5}, MODEL, np.zeros((2, 2)))
+
+
+def test_js_engine_matches_python():
+    import shutil
+    import subprocess
+
+    if shutil.which("node") is None:
+        pytest.skip("node is not installed")
+    root = Path(__file__).resolve().parents[1]
+    r = subprocess.run(["node", str(root / "app" / "check_engine.js")], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
