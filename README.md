@@ -48,7 +48,7 @@ pytest -q                  # optional checks
 
 **Open the prototype:** open `outputs/app/index.html` in a browser (no server needed; only the basemap needs internet).
 
-Expected runtime: <fill in after the clean-clone test>.
+Expected runtime (clean clone, Windows laptop): install ~5 min, data step ~35 min, run ~6 min.
 
 ## 4. Results
 
