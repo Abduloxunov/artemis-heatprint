@@ -116,9 +116,18 @@ flowchart TD
   land cover at 10 m, analysis cells at 90 m (3×3 Landsat, 9×9 land-cover pixels).
 - Cache: `HP_DATA_DIR` (default `./data`, never committed); scene list pinned in
   `config/scenes_pinned.csv` so a rerun reads exactly the same scenes.
-- App: `app/` is plain HTML/JS with Leaflet 1.9 vendored; `engine.js` (UTM 42N, receipt),
+- App: `app/` is plain HTML/JS. Map: MapLibre GL 5.24 (vendored) with the OpenFreeMap light (positron) vector style,
+  through `hp-gl.js`, a small Leaflet-shaped layer so the screens are engine-independent; it opens in 3D and a switch tilts
+  the map, shows OpenMapTiles buildings and raises 270 m heat columns (recent anomaly on the Map screen,
+  the selected summer in the Time machine). On open the city tilts into 3D (columns rise) and slowly orbits on
+  the Map and Time machine screens (pauses for 9 s after any touch; Orbit button); hovering a column reads its
+  value; credits fold into an (i) button. Leaflet 1.9 (vendored) is the fallback when the page is opened
+  from `file://`, without WebGL, or with `?map=2d`. `engine.js` (UTM 42N, receipt),
   `charts.js` (SVG charts), `app.js` (four screens: Map, Time machine, Heat Receipt, Proof) and
-  `copy.js` (all prose, editable by the team). `python -m src.run --stage web` copies it to
+  `copy.js` (all prose, editable by the team). Layout: a left icon rail switches the four screens
+  (keys 1–4), the screen's content sits in a floating card over the right of the map that the user
+  can hide; map fits and flights aim at the part of the map the card leaves visible. Type: Montserrat
+  (Google Fonts, system-font fallback offline). `python -m src.run --stage web` copies it to
   `outputs/app/` with the data; it opens from `file://` or any static server.
   Live copy: <https://abduloxunov.github.io/gis-hackathon/>, deployed from `outputs/app/` by
   `.github/workflows/pages.yml` on every push to main that changes it.
@@ -383,6 +392,10 @@ Next (designed, not built):
 | 2026-12-06 | New `publish` stage: rasters as Cloud-Optimized GeoTIFFs (values verified identical) + STAC catalog in `outputs/stac/` | Standard, cloud-readable outputs; rasters grow ~34 % (overviews), acceptable for the repo | Plain GeoTIFFs; COGs without overviews | Team + Claude Code |
 | 2026-12-06 | Yearly ingestion (`src/ingest.py`, `.github/workflows/ingest.yml`): append-only scene pin, rerun, pull request for review; `YEARS` extends to the latest pinned summer, analysis windows fixed | Keeps results reproducible and reviewed while the city gets new summers | Re-pinning from scratch (changes old results); auto-merge to main | Team + Claude Code |
 | 2026-12-06 | Spillover blur check (`src/blur_check.py`, web stage) and the method caveats in section 8 | A judge asked whether the 0–90 m spillover is sensor blur; the literature review flagged placebo, matching and framing points | Claiming the whole spillover curve unqualified | Team + Claude Code |
+| 2026-12-06 | App layout: left icon rail for the four screens, floating hideable card on the right instead of a fixed side panel, title chip on the Map screen only, map controls and legend moved clear of the card, Montserrat type | Team found the fixed panel tight and wanted a user-oriented, professional layout; floating card and icon rail follow common GIS/map apps | Bottom sheet (long Receipt and Proof content scrolls badly); top tabs (kept before) | Davlatyor + Claude Code |
+| 2026-12-06 | Map engine: MapLibre GL vector basemap (OpenFreeMap dark) with a 3D switch (buildings + 270 m heat columns, per-year in the Time machine), via `app/hp-gl.js`; Leaflet stays as the automatic fallback (file://, no WebGL, `?map=2d`) | Team wanted a distinctive vector/3D map instead of the common raster basemap; a Leaflet-shaped layer kept the four screens and the receipt code unchanged | Vector basemap under Leaflet only (no tilt); rewriting every screen for MapLibre (too risky before the deadline) | Davlatyor + Claude Code |
+| 2026-12-06 | Light theme (light vector map, white rail and cards), green gradient accent (lime → green → teal) instead of orange, app opens in 3D | Team preference after seeing the 3D map; green keeps the UI apart from the red/blue heat data colours | Dark map with light cards (tried first); orange accent | Davlatyor + Claude Code |
+| 2026-12-06 | Map presentation: drone-in tilt on open, slow orbit (Map + Time machine only, pauses on interaction, toggle), rising columns, hover readout of a block's anomaly, sky/fog and light, compact credits | Team wanted a more striking, alive demo map; orbit and intro are the map's own moves, so screen changes still refit the city | Always-on rotation on every screen (distracts while drawing a receipt) | Davlatyor + Claude Code |
 
 ## 10. AI assistance log
 
@@ -401,3 +414,5 @@ Next (designed, not built):
 | 2026-12-06 | `api/` (FastAPI service, Dockerfile), `app/config.js`, `app/server.js`, `tests/test_api.py` + `tests/engine_real.js` (API vs browser engine on real data), `docs/specs/api.md`, roadmap; research report on pipeline improvements (kept outside the repo) | Claude Code | Team asked for an API, a database and a server switch with a GitHub Pages fallback; team deploys it on its own server |
 | 2026-12-06 | PostGIS store and schema, OGC API, docker-compose (`api/`), COG + STAC `publish` stage (`src/publish.py`, `tests/test_publish.py`), yearly ingestion (`src/ingest.py`, `src/stac.py` append, `src/config.py` YEARS, `.github/workflows/ingest.yml`, `tests/test_ingest.py`) | Claude Code | Team asked for ingestion, COG, OGC API and PostGIS in the code; team deploys and tests on its server |
 | 2026-12-06 | Literature review (4 research agents + report, kept outside the repo; unverified citations flagged there), `src/blur_check.py` + `tests/test_blur_check.py`, section 8 caveats | Claude Code | Team asked to implement the report; the blur model and its PSF widths come from the review and need team review |
+| 2026-12-06 | App layout redesign (rail, floating card, Montserrat) in `app/index.html`, `app/style.css`, `app/app.js` | Claude Code | Davlatyor asked for the redesign, chose the layout and theme, reviews the screens |
+| 2026-12-06 | MapLibre 3D map layer `app/hp-gl.js`, 3D heat columns in `app/app.js`, vendored MapLibre GL 5.24.1 | Claude Code | Davlatyor chose full 3D MapLibre over the safer options and reviews the screens |

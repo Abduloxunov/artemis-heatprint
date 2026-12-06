@@ -4,23 +4,37 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>HeatPrint — Tashkent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="vendor/maplibre/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="s-map">
-<header class="top">
-  <div class="brand"><span class="logo" aria-hidden="true"></span><b>HeatPrint</b><span class="tagline" id="tagline"></span></div>
-  <nav class="tabs" id="tabs">
-    <button data-screen="map" class="active" title="Key 1">Map</button>
-    <button data-screen="time" title="Key 2">Time machine</button>
-    <button data-screen="receipt" title="Key 3">Heat Receipt</button>
-    <button data-screen="proof" title="Key 4">Proof</button>
-    <button id="about-open" class="about-btn" title="How it works (?)" aria-label="How it works">?</button>
-  </nav>
-</header>
+<nav class="rail" id="tabs" aria-label="Screens">
+  <div class="rail-logo" title="HeatPrint"><span class="logo" aria-hidden="true"></span></div>
+  <button data-screen="map" class="active" title="Where Tashkent is hot (key 1)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6.5V20l6-2.5 6 2.5 6-2.5V4l-6 2.5L9 4z"/><path d="M9 4v13.5M15 6.5V20"/></svg>
+    <span>Heat map</span></button>
+  <button data-screen="time" title="How the heat grew, 2014–2026 (key 2)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 12a8.5 8.5 0 1 0 2.6-6.1"/><path d="M3.5 4.5v4h4"/><path d="M12 7.5V12l3 2"/></svg>
+    <span>Time machine</span></button>
+  <button data-screen="receipt" title="Price the heat of a project (key 3)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18l-2-1.4-2 1.4-2-1.4-2 1.4-2-1.4L6 21V3z"/><path d="M9 8h6M9 11.5h6M9 15h3.5"/></svg>
+    <span>Heat receipt</span></button>
+  <button data-screen="proof" title="Why the numbers can be trusted (key 4)">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 5 6v5c0 4.4 3 8.3 7 10 4-1.7 7-5.6 7-10V6l-7-3z"/><path d="m9 12 2.2 2.2L15.5 10"/></svg>
+    <span>Proof</span></button>
+  <div class="rail-gap"></div>
+  <button id="about-open" class="rail-help" title="How it works (?)" aria-label="How it works">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M9.7 9.6a2.4 2.4 0 1 1 3.4 2.2c-.7.3-1.1.9-1.1 1.6v.6"/><path d="M12 16.9v.1"/></svg>
+    <span>Help</span></button>
+</nav>
 <main>
   <div id="mapwrap">
     <div id="map"></div>
+    <div class="brand-chip"><b>HeatPrint</b><span class="city">Tashkent</span><span class="tagline" id="tagline"></span></div>
     <div class="year-big" id="year-big" hidden></div>
     <div class="timebar" id="timebar" hidden>
       <button class="play" id="t-play" title="Play / pause (space)">▶</button>
@@ -33,16 +47,22 @@
     <div class="maphint" id="maphint" hidden></div>
     <div class="maplegend" id="maplegend" hidden></div>
   </div>
-  <aside id="panel">
-    <section data-screen="map" id="p-map"></section>
-    <section data-screen="time" id="p-time" hidden></section>
-    <section data-screen="receipt" id="p-receipt" hidden></section>
-    <section data-screen="proof" id="p-proof" hidden></section>
+  <aside id="dock">
+    <button id="panel-toggle" class="dock-toggle" title="Hide panel" aria-label="Hide panel" aria-expanded="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m10 6 6 6-6 6"/></svg></button>
+    <div id="panel">
+      <section data-screen="map" id="p-map" data-eyebrow="1 · Heat map"></section>
+      <section data-screen="time" id="p-time" data-eyebrow="2 · Time machine" hidden></section>
+      <section data-screen="receipt" id="p-receipt" data-eyebrow="3 · Heat receipt" hidden></section>
+      <section data-screen="proof" id="p-proof" data-eyebrow="4 · Proof" hidden></section>
+    </div>
   </aside>
 </main>
 <div id="about" class="modal" hidden role="dialog" aria-modal="true" aria-labelledby="about-title"><div class="modal-box" id="about-box"></div></div>
 <div id="loading">Loading Tashkent…</div>
 <script src="vendor/leaflet/leaflet.js"></script>
+<script src="vendor/maplibre/maplibre-gl.js"></script>
+<script src="hp-gl.js"></script>
 <script src="data/meta.js"></script>
 <script src="data/layers.js"></script>
 <script src="data/vectors.js"></script>
