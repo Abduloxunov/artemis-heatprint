@@ -94,7 +94,8 @@ docker run -d -p 8000:8000 -v heatprint-db:/db --name heatprint heatprint
 ```
 
 Set `HP_DB_PASSWORD` (environment or a git-ignored `.env`) before the first `docker compose up`; the
-database port is bound to 127.0.0.1 only.
+database port is bound to 127.0.0.1 only (`HP_DB_PORT`, default 5432; set another port if 5432 is taken,
+e.g. by a local Postgres or a Windows reserved range).
 
 Without Docker: `pip install -r api/requirements.txt` then `uvicorn api.main:app --host 0.0.0.0 --port 8000`
 from the repo root. The image holds only `api/`, `src/receipt.py` and `outputs/app/` (no pipeline

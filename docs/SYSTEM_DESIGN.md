@@ -226,6 +226,7 @@ Code: `src/validate.py`, results in `outputs/validation.csv` and `validation_sit
 | Two estimates of the NDVI effect | η = −12.9 °C per NDVI (−13.5…−12.2) in unchanged cells; −10.6 on converted cells |
 | Unseen heatwave scene 2026-07-20 | r = 0.81 with the 2022–2026 mean anomaly; persistent hotspots: precision 0.70, recall 0.56 (base rate 0.12) |
 | Benchmark zones: 15 expected-hot and 14 expected-cool OSM places (`docs/benchmark_zones.geojson`) | hot mean **+2.96 °C**, cool mean **−4.52 °C** (2022–2026 anomaly); 27 of 29 on the expected side of the city median; 97.1 % of hot–cool pairs ordered. Exceptions: C02 a 3 ha forest strip (+1.1) and C04 Lake City park (+1.9, a new development). Not every hot zone beats every cool zone (`passed` = 0) |
+| PlanetScope 3 m check (`src/planet_check.py`, `planet_check.csv`, `planet_check_sites.csv`): 116 back-test sites in one 187 km² clip, summer NDVI 2018-08-06 vs 2023-08-28 (SR harmonised to Sentinel-2), independent of Landsat and IO LULC | NDVI change has the expected sign on **65 %** of 78 cropland → built sites (median 0.36 → 0.28), 8 of 9 built → cropland and 5 of 5 built → grass; across all 116 sites the 3 m NDVI change correlates **r = −0.31** with the observed Landsat warming. Inside 2023 IO LULC "built", **14 %** of 3 m pixels have NDVI > 0.45 (2 % Almazar … 20 % Mirzo Ulugbek): green that the land-cover map counts as built |
 
 In the back-test HeatPrint predicts each site as Σ class price × net class change plus η × the
 site's greening beyond what its class change implies (the receipt's canopy input; here the
@@ -239,6 +240,14 @@ skipped when OSM water/green polygons cover > 10 % of it (a fish farm tagged ind
 zone's value is the mean 2022–2026 anomaly of the 30 m pixels whose centre lies inside it;
 per-zone results in `outputs/benchmark_zones.csv`.
 The app shows them in Proof section 7 ("Places everyone knows"): zones as expected, hot and cool means, a dot plot of each zone's anomaly by group with the exceptions as hollow dots and named in the text, and a map view of the zones (dashed = not as expected) over the 2022–2026 anomaly.
+
+PlanetScope reading: one August scene per year cannot tell a harvested or fallow field in 2018
+from cleared land, and most sites are one or two 90 m cells, so the 35 % of cropland → built sites
+without an NDVI fall are not label errors by themselves; a visual check of those sites is next. The
+check confirms the direction of the labels and links them to the warming with a sensor the
+model never used. NDVI > 0.45 inside "built" is trees or irrigated lawn (no height data).
+Planet licence: imagery stays in `data/planet/` (git-ignored), only these derived numbers are
+published, © Planet Labs PBC (Education and Research).
 
 Cut (not done): team-checked sites (no one was free to visit them), USGS ST reproduction and the
 MODIS cross-check (stretch).
@@ -267,6 +276,7 @@ MODIS cross-check (stretch).
 | district_heat_debt.csv | °C·ha implied by each district's 2018–2022 conversions | 4 |
 | validation.csv, validation_sites.csv | back-test, placebos, held-out scene, benchmarks; per-site results | — |
 | benchmark_zones.csv | per OSM benchmark zone: expected hot/cool, area, pixels, mean anomaly, as expected | — |
+| planet_check.csv, planet_check_sites.csv | PlanetScope 3 m check: NDVI 2018/2023 per back-test site, direction agreement, link to observed warming, green share inside IO LULC built (derived numbers only, © Planet) | — |
 | app/ | static web app: Map (layers, district table, factors, priorities, stability), Time machine (yearly anomaly and land cover, event study), Heat Receipt (draw a site, choose a plan), Proof (back-test, placebos, price list, spillover, held-out day, OSM benchmark zones); data in app/data/*.js; config.js (server switch, off) and server.js (project register, server mode only) | 1 |
 
 | stac/ | STAC catalog of the rasters above (all Cloud-Optimized GeoTIFFs): catalog.json → heatprint-tashkent collection → one item per tif | 8 |
@@ -354,15 +364,10 @@ Next (designed, not built):
   Proof sections do not change. Worth it when the app grows past one city or to 10 m layers; at
   today's size the gain is load time on slow phones. Check: same feature counts and attribute values
   as `vectors.js`, receipt tests unchanged.
-- **PlanetScope 3 m check (research and validation only).** Planet Education and Research account
-  (3,000 km²/month, 30-day delay, PlanetScope only). Two uses: (1) confirm a stratified sample of
-  ~60 back-test conversion sites (section 6) by visual reading of 2018 vs 2023 summer PlanetScope
-  scenes: was the site really cropland → built in that window, and when was it cleared (this also
-  dates the year −4 rise in the event study, section 8); (2) count street-tree canopy in ~20 built
-  cells that IO LULC labels as built, to size the tree loss it misses. Order clipped AOIs only (one
-  small test order first to read `quota_used`), keep imagery in `data/planet/` (never committed),
-  and publish only derived numbers (share of sites confirmed, canopy share) citing Planet. No
-  thermal band, so Landsat stays the only temperature source.
+- **PlanetScope 3 m check: built 2026-12-06** for one 187 km² clip (section 6). Next: the same for the
+  rest of the 463 sites (~3 more clips, within the 3,000 km²/month quota), a second summer date per
+  year to separate harvest from clearing, and a visual check of the sites without an NDVI fall.
+  Planet stays research and validation only: imagery never in the repo, app, slides or video.
 - **High-resolution maps** (Esri Wayback, the team's own Tashkent images): the same visual checks
   where Planet is cloudy, and close-up maps of chosen sites; view and trace only, under each
   source's terms.
@@ -414,6 +419,7 @@ Next (designed, not built):
 | 2026-12-06 | Light theme (light vector map, white rail and cards), green gradient accent (lime → green → teal) instead of orange, app opens in 3D | Team preference after seeing the 3D map; green keeps the UI apart from the red/blue heat data colours | Dark map with light cards (tried first); orange accent | Davlatyor + Claude Code |
 | 2026-12-06 | Map presentation: drone-in tilt on open, slow orbit (Map + Time machine only, pauses on interaction, toggle), rising columns, hover readout of a block's anomaly, sky/fog and light, compact credits | Team wanted a more striking, alive demo map; orbit and intro are the map's own moves, so screen changes still refit the city | Always-on rotation on every screen (distracts while drawing a receipt) | Davlatyor + Claude Code |
 | 2026-12-06 | Development closed at 10:00. PMTiles app layers and the PlanetScope / high-res checks are designed in section 8 (Next, after the hackathon); Prefect and server hardening stay future plans | No time to build and test them before the deadline; PMTiles would touch `app.js` while the GUI is edited on another laptop; Planet orders need delivery time and quota | Build PMTiles now; order Planet scenes now | Team + Claude Code |
+| 2026-12-06 | PlanetScope 3 m check of the back-test labels (`src/planet_check.py`): one 2018 and one 2023 clear August scene, SR harmonised to Sentinel-2, clipped to the 116 sites both cover; NDVI direction, link to Landsat warming, green inside IO LULC built; derived numbers only | Shows the labels and the warming with an independent sensor; one clip keeps quota and licence risk low | Visual reading only (slower, not reproducible); whole-city order | Team + Claude Code |
 
 ## 10. AI assistance log
 
@@ -435,3 +441,4 @@ Next (designed, not built):
 | 2026-12-06 | App layout redesign (rail, floating card, Montserrat) in `app/index.html`, `app/style.css`, `app/app.js` | Claude Code | Davlatyor asked for the redesign, chose the layout and theme, reviews the screens |
 | 2026-12-06 | MapLibre 3D map layer `app/hp-gl.js`, 3D heat columns in `app/app.js`, vendored MapLibre GL 5.24.1 | Claude Code | Davlatyor chose full 3D MapLibre over the safer options and reviews the screens |
 | 2026-12-06 | Section 8 plans for PMTiles app layers and the PlanetScope / high-res checks; test run (49 passed, PostGIS test needs the Docker DB) | Claude Code | Team asked to set up the open items before the 10:00 close |
+| 2026-12-06 | `src/planet_check.py` (Planet search, clipped orders, download, analysis), `outputs/planet_check*.csv`, section 6 row; `HP_DB_PORT` in docker-compose; PostGIS test run against the Docker stack (50 passed; use 127.0.0.1, not localhost, in `HP_TEST_DATABASE_URL` on Windows) | Claude Code | Team asked to use PlanetScope for validation and show it to the judges |

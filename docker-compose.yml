@@ -13,7 +13,7 @@ services:
       - pgdata:/var/lib/postgresql/data
       - ./api/db/schema.sql:/docker-entrypoint-initdb.d/10_schema.sql:ro
     ports:
-      - "127.0.0.1:5432:5432"   # local only: QGIS on the server can open the heatprint schema
+      - "127.0.0.1:${HP_DB_PORT:-5432}:5432"   # local only (QGIS on the server); set HP_DB_PORT if 5432 is taken
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U heatprint -d heatprint"]
       interval: 5s
