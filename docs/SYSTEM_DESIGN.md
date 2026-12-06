@@ -258,6 +258,13 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 - Stretch items were all cut: emissivity correction, USGS ST reproduction, MODIS cross-check,
   "is 30 % canopy enough for Tashkent?", New Tashkent scenarios. Team-checked sites were cut too;
   the OSM benchmark zones are the independent map check instead.
+- **Batch, not real-time, by design.** The pipeline runs once and the app is static; only the
+  Heat Receipt is computed live in the browser, from the fixed price list. Real-time adds little:
+  Landsat passes about every 8 days (L8 + L9) and only clear summer scenes count; the price list
+  compares 2014–17 with 2024–26, so it barely moves day to day; daily thermal sensors (MODIS,
+  VIIRS) are ~1 km, too coarse for one site; planners approve projects over months. Update path:
+  after each summer add the new scenes to `config/scenes_pinned.csv` and rerun (`src.fetch`,
+  `src.run`); a scheduled GitHub Action could do this later (not built).
 
 **Open items (to decide, not built):**
 - PlanetScope 3 m (Planet Education and Research access) for research or validation in one area:
@@ -300,6 +307,7 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | Source inventory kept in `specs/data_sources.md`, linked from §3 | §3 lists only layers in use | Inventory in README | Team + Claude Code |
 | 2026-12-06 | Renamed `docs/DESIGN.md` to `docs/SYSTEM_DESIGN.md`; all links updated | The name says what the file is: the system design | keep DESIGN.md | Team + Claude Code |
 | 2026-12-06 | Record PlanetScope and high-resolution maps as open items in section 8 (research and validation only) | Team wants them; no time to build before the deadline; licence limits use to derived numbers | Add Planet to the pipeline now (no thermal band, rerun risk) | Team + Claude Code |
+| 2026-12-06 | Stay batch: yearly rerun after each summer, no real-time feed (section 8) | Landsat revisit ~8 days, price list is multi-year, daily thermal sensors are ~1 km | Real-time LST stream; MODIS/VIIRS daily | Team + Claude Code |
 
 ## 10. AI assistance log
 
