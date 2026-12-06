@@ -1,0 +1,12 @@
+# Keep the Heroku build focused on the exported demo.
+/app
+/assets
+/config
+/data
+/docs
+/src
+/tests
+/requirements.txt
+/outputs/*.csv
+/outputs/*.gpkg
+/outputs/*.tif

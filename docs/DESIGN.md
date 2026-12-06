@@ -51,8 +51,8 @@ land cover (IO LULC) + Landsat NDVI -> stable transitions 2017->2023
               static web app: map + time machine + Heat Receipt + proof view
 ```
 
-- No server: the receipt engine runs in the browser from exported coefficients and grids,
-  so the live demo cannot fail on a backend. No AI agent (team decision).
+- The receipt engine runs in the browser from exported coefficients and grids. A static file
+  server is sufficient for hosting. No AI agent (team decision).
 - Code: `src/fetch.py` (data step) → `src/run.py` stages `lst` (lst, indices, landcover) →
   `mandatory` (hotspots, districts, factors, priority) → `experiments` → `validate` → `web`.
   Run once and committed, not part of `src.run`: `python -m src.fetch --districts` (district
@@ -71,6 +71,13 @@ land cover (IO LULC) + Landsat NDVI -> stable transitions 2017->2023
   `outputs/app/` with the data; it opens from `file://` or any static server.
   Live copy: <https://abduloxunov.github.io/gis-hackathon/>, deployed from `outputs/app/` by
   `.github/workflows/pages.yml` on every push to main that changes it.
+- Heroku can serve the same export with the Node.js buildpack on a Cedar app. The `web`
+  process runs `npm start`, and `server.cjs` serves `outputs/app/` on Heroku's `$PORT`.
+  `.slugignore` excludes the GIS pipeline and analysis files from the Heroku build.
+  For a local preview with Node.js 24, run `npm ci` and `npm start`, then open
+  <http://localhost:3000>. On Heroku, select the branch containing this configuration and
+  `outputs/app/` for a manual deploy, with `heroku/nodejs` as the buildpack. The map basemap
+  still fetches Esri tiles from the browser.
 
 ## 3. Data
 
@@ -255,6 +262,7 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-06 | Host the app on GitHub Pages: an Actions workflow publishes `outputs/app/` on pushes to main that touch it | Judges get a link instead of a clone; the app is already static with relative paths, so no code change | Pages from a branch folder (only `/` or `/docs`, and `/docs` holds the design docs); Netlify/Vercel (extra account) | Oybek + Claude |
 | 2026-12-06 | README prose and a 10-slide deck (`docs/HeatPrint_slides.pdf`) drafted from the code-freeze numbers; one app screenshot in `docs/screenshot_receipt.jpg` | The team asked for drafts in its own plain voice; every number was checked against `outputs/*.csv`; the deck shows the snapshot + NDVI baseline beating us on RMSE and names the benchmark exceptions | marketing-style deck; leaving README sections empty | Oybek + Claude |
 | 2026-12-06 | README and slide 10 list all three members with their roles (Davlatyor team lead) | The work was shared across the team; the submission names everyone | listing one person only | Team |
+| 2026-12-06 | Add Heroku hosting for `outputs/app/` on a deployment branch | The same export can run on a Node.js web dyno using the student offer | — | Dilshodbek + Codex |
 
 ## 10. AI assistance log
 
@@ -267,3 +275,4 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | Benchmark zones script (`src/benchmarks.py`), benchmark test in `src/validate.py`, DESIGN/spec audit, README tables | Claude Code | Oybek asked for model-independent OSM zones; tags and sizes were chosen by Claude from that brief; team review of the zone list pending |
 | 2026-12-06 | GitHub Pages workflow (`.github/workflows/pages.yml`) and the deploy | Claude Code | Oybek asked for the deploy and approved publishing the app |
 | 2026-12-06 | README prose (sections 1, 2, 6, 7 and summaries), slide deck with speaker notes, app screenshots for the slides (headless Chrome) | Claude Code | Oybek asked for both in a plain human voice, fixed the storyline, and reviews the text and slides before submitting; the team list (three members and roles) was filled in from the team |
+| 2026-12-06 | Heroku static server and deployment configuration | Codex | Dilshodbek requested Heroku deployment preparation |
