@@ -6,7 +6,8 @@ so it needs no data/ download and gives the same numbers as the static app. Run:
     uvicorn api.main:app --host 0.0.0.0 --port 8000
 
 Environment: HP_API_ENABLED=0 serves the plain static app only (the GitHub Pages behaviour);
-HP_DB (default ./api_projects.sqlite3, git-ignored) is the saved-projects database.
+HP_DB (default ./api_projects.sqlite3, git-ignored) is the saved-projects database (SQLite);
+HP_DATABASE_URL=postgresql://... uses PostGIS instead (schema api/db/schema.sql).
 """
 from __future__ import annotations
 
@@ -14,11 +15,8 @@ import base64
 import json
 import os
 import re
-import sqlite3
-import time
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
 
 import numpy as np
 import shapely
@@ -31,6 +29,7 @@ from pyproj import Transformer
 from shapely.geometry import Point, shape
 from shapely.prepared import prep
 
+from api.store import open_store
 from src.receipt import RC, receipt
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -38,6 +37,7 @@ APP_DIR = ROOT / "outputs" / "app"
 DATA_JS = APP_DIR / "data"
 ENABLED = os.environ.get("HP_API_ENABLED", "1") != "0"
 DB_PATH = Path(os.environ.get("HP_DB", ROOT / "api_projects.sqlite3"))  # git-ignored
+DATABASE_URL = os.environ.get("HP_DATABASE_URL")  # postgresql://... switches the register to PostGIS
 VERSION = "1.0.0"
 
 
@@ -170,18 +170,19 @@ def compute(req: ReceiptRequest) -> dict:
 
 # ---------- database (saved projects) ----------
 
-def db() -> sqlite3.Connection:
-    con = sqlite3.connect(DB_PATH)
-    con.execute("""CREATE TABLE IF NOT EXISTS projects (
-        id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, note TEXT,
-        created REAL NOT NULL, geometry TEXT NOT NULL, plan TEXT NOT NULL, receipt TEXT NOT NULL)""")
-    return con
+@lru_cache(maxsize=1)
+def projects_db():
+    """SQLite file by default; PostGIS when HP_DATABASE_URL is set (api/store.py, api/db/schema.sql)."""
+    return open_store(DATABASE_URL, DB_PATH)
 
 
-def row_to_project(r) -> dict:
-    return {"id": r[0], "name": r[1], "note": r[2],
-            "created": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(r[3])),
-            "geometry": json.loads(r[4]), "plan": json.loads(r[5]), "receipt": json.loads(r[6])}
+def project_feature(p: dict) -> dict:
+    rc = p["receipt"]
+    return {"type": "Feature", "id": p["id"], "geometry": p["geometry"],
+            "properties": {"id": p["id"], "name": p["name"], "note": p["note"], "created": p["created"],
+                           "district": rc.get("district"), "area_ha": rc.get("area_ha"),
+                           "onsite_c": rc.get("onsite_c"), "residents_affected": rc.get("residents_affected"),
+                           "neutral_canopy_share": rc.get("neutral_canopy_share")}}
 
 
 # ---------- app ----------
@@ -203,7 +204,8 @@ if ENABLED:
     @app.get("/api/v1/health")
     def health():
         S = store()
-        return {"status": "ok", "version": VERSION, "grid": S["grid"], "scenes": S["meta"].get("scenes")}
+        return {"status": "ok", "version": VERSION, "database": projects_db().kind, "grid": S["grid"],
+                "scenes": S["meta"].get("scenes")}
 
     @app.get("/api/v1/prices")
     def prices():
@@ -245,49 +247,41 @@ if ENABLED:
     @app.post("/api/v1/projects", status_code=201)
     def create_project(req: ProjectRequest):
         rc = compute(req)
-        with db() as con:
-            cur = con.execute("INSERT INTO projects (name, note, created, geometry, plan, receipt) VALUES (?,?,?,?,?,?)",
-                              (req.name, req.note, time.time(), json.dumps(req.geometry), json.dumps(rc["plan"]),
-                               json.dumps(rc)))
-            r = con.execute("SELECT * FROM projects WHERE id = ?", (cur.lastrowid,)).fetchone()
-        return row_to_project(r)
+        return projects_db().add(req.name, req.note, req.geometry, rc["plan"], rc)
 
     @app.get("/api/v1/projects")
     def list_projects(limit: int = Query(50, ge=1, le=500)):
-        with db() as con:
-            rows = con.execute("SELECT * FROM projects ORDER BY id DESC LIMIT ?", (limit,)).fetchall()
-        return [row_to_project(r) for r in rows]
+        return projects_db().list(limit=limit)
 
     @app.get("/api/v1/projects.geojson")
     def projects_geojson():
         """All saved projects as one GeoJSON FeatureCollection (QGIS / ArcGIS can add it as a layer)."""
-        with db() as con:
-            rows = con.execute("SELECT * FROM projects ORDER BY id").fetchall()
-        feats = []
-        for r in rows:
-            p = row_to_project(r)
-            rc = p["receipt"]
-            feats.append({"type": "Feature", "geometry": p["geometry"],
-                          "properties": {"id": p["id"], "name": p["name"], "created": p["created"],
-                                         "onsite_c": rc.get("onsite_c"), "area_ha": rc.get("area_ha"),
-                                         "residents_affected": rc.get("residents_affected"),
-                                         "neutral_canopy_share": rc.get("neutral_canopy_share")}})
-        return {"type": "FeatureCollection", "features": feats}
+        return {"type": "FeatureCollection", "features": [project_feature(p) for p in projects_db().list(limit=10000)]}
 
     @app.get("/api/v1/projects/{pid}")
     def get_project(pid: int):
-        with db() as con:
-            r = con.execute("SELECT * FROM projects WHERE id = ?", (pid,)).fetchone()
-        if r is None:
+        p = projects_db().get(pid)
+        if p is None:
             raise HTTPException(404, "no such project")
-        return row_to_project(r)
+        return p
+
+    @app.get("/api/v1/projects/{pid}/overlap")
+    def project_overlap(pid: int):
+        """PostGIS only: hectares and share of the site inside persistent hotspots and priority areas."""
+        if projects_db().kind != "postgis":
+            raise HTTPException(501, "needs the PostGIS database (set HP_DATABASE_URL)")
+        o = projects_db().overlap(pid)
+        if o is None:
+            raise HTTPException(404, "no such project")
+        return o
 
     @app.delete("/api/v1/projects/{pid}", status_code=204)
     def delete_project(pid: int):
-        with db() as con:
-            n = con.execute("DELETE FROM projects WHERE id = ?", (pid,)).rowcount
-        if not n:
+        if not projects_db().delete(pid):
             raise HTTPException(404, "no such project")
+
+    from api.ogc import router as ogc_router  # OGC API - Features and Processes (api/ogc.py)
+    app.include_router(ogc_router)
 
 
 @app.get("/", include_in_schema=False)

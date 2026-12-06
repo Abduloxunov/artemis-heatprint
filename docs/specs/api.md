@@ -32,7 +32,20 @@ Interactive docs (OpenAPI/Swagger) at `/docs` on the server.
 | POST | `/projects` | as `/receipt` plus `name` (and `note`); computes the receipt on the server and saves it |
 | GET | `/projects`, `/projects/{id}` | saved projects with geometry, plan and receipt |
 | GET | `/projects.geojson` | all saved projects as one FeatureCollection (add as a layer in QGIS/ArcGIS) |
+| GET | `/projects/{id}/overlap` | PostGIS only: hectares and share of the site in persistent hotspots and priority areas, districts touched |
 | DELETE | `/projects/{id}` | remove a project |
+
+## OGC API (`/ogc`)
+
+Standard interfaces so GIS software can use HeatPrint without custom code (`api/ogc.py`):
+
+| Standard | Paths | Use |
+|---|---|---|
+| OGC API – Features, Part 1 core + GeoJSON | `/ogc`, `/ogc/conformance`, `/ogc/collections`, `/ogc/collections/{id}/items?limit=&offset=&bbox=`, `/ogc/collections/{id}/items/{fid}` | Collections `projects` (the register), `districts`, `hotspots`, `priority-areas`. In QGIS: Add WFS / OGC API – Features layer, URL `<server>/ogc` |
+| OGC API – Processes, Part 1 core, sync JSON | `/ogc/processes`, `/ogc/processes/heat-receipt`, `POST /ogc/processes/heat-receipt/execution` with `{"inputs": {"geometry": …, "preset": "housing"}}` | The same receipt as `/api/v1/receipt`, for systems that speak OGC Processes (e.g. a permit workflow) |
+
+Not a certified implementation: the endpoints follow the core conformance classes listed at
+`/ogc/conformance`; CRS is CRS84 only.
 
 Example:
 
@@ -52,16 +65,36 @@ residents). A save also returns the server's receipt, which the panel shows next
 
 ## Database
 
-SQLite file (`HP_DB`, default `./api_projects.sqlite3`, git-ignored; `/db/projects.sqlite3` in the Docker
-volume). One table `projects(id, name, note, created, geometry GeoJSON, plan, receipt)`. Enough for a
-city pilot. PostGIS is the production step (SYSTEM_DESIGN.md §8 roadmap).
+Two interchangeable stores (`api/store.py`), same API either way:
+
+| Store | When | Notes |
+|---|---|---|
+| SQLite | default (`HP_DB`, default `./api_projects.sqlite3`, git-ignored; `/db/projects.sqlite3` in the single-container image) | One table `projects(id, name, note, created, geometry GeoJSON, plan, receipt)`; bbox filter in Python; no overlap endpoint |
+| PostGIS | `HP_DATABASE_URL=postgresql://…` (docker-compose sets it) | Schema `heatprint` (`api/db/schema.sql`): `projects` (geometry in EPSG:4326 plus a generated EPSG:32642 copy, receipt as JSONB with generated columns `onsite_c`, `area_ha`, `residents_affected`, `district`, GiST indexes), reference tables `districts`, `hotspots`, `priority_areas` (EPSG:32642), views `project_overlap` and `district_projects` |
+
+Reference layers are loaded by `python -m api.load_layers` from the committed app data
+(`outputs/app/data/vectors.js`, the same polygons the app draws, simplified by 10–20 m; districts total
+63,377 ha vs 63,389 ha unsimplified). docker-compose runs it at every start (it replaces those three
+tables, never the projects). Tested here against PostgreSQL 16 + PostGIS: `HP_TEST_DATABASE_URL=… pytest
+tests/test_api.py` (save, overlap, bbox query, delete).
 
 ## Deploy
+
+With PostGIS (recommended on a server):
+
+```bash
+docker compose up -d --build
+```
+
+Single container with SQLite:
 
 ```bash
 docker build -f api/Dockerfile -t heatprint .
 docker run -d -p 8000:8000 -v heatprint-db:/db --name heatprint heatprint
 ```
+
+Set `HP_DB_PASSWORD` (environment or a git-ignored `.env`) before the first `docker compose up`; the
+database port is bound to 127.0.0.1 only.
 
 Without Docker: `pip install -r api/requirements.txt` then `uvicorn api.main:app --host 0.0.0.0 --port 8000`
 from the repo root. The image holds only `api/`, `src/receipt.py` and `outputs/app/` (no pipeline

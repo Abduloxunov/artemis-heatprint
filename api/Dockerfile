@@ -2,6 +2,7 @@
 #   docker build -f api/Dockerfile -t heatprint .
 #   docker run -d -p 8000:8000 -v heatprint-db:/db --name heatprint heatprint
 # HP_API_ENABLED=0 serves the static app only (same as GitHub Pages).
+# With PostGIS: use docker-compose.yml at the repo root instead (db + this image).
 FROM python:3.12-slim
 WORKDIR /srv
 COPY api/requirements.txt api/requirements.txt
