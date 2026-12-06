@@ -3,9 +3,8 @@
 > **Uzspace Hackathon 2026, Challenge 3: Urban Heat Islands (Tashkent)**
 > Team **Artemis**: Abdulokhunov Davlatyor (lead), Xushnazarov Oybek, Xalimov Muhammadjon, Tolibjonov Dilshodbek
 
-**Live demo:** <https://abduloxunov.github.io/artemis-heatprint/>
-**Slides:** [docs/HeatPrint_slides.pdf](docs/HeatPrint_slides.pdf)
-**Video:** `<video link>`
+**Live (static site, GitHub Pages):** <https://abduloxunov.github.io/artemis-heatprint/>
+**Demo (full version with server):** <https://heatprint-tashkent-33c06e676bc0.herokuapp.com>
 
 For ten years Tashkent has been running heat experiments on itself. Fields became housing,
 empty plots became parks, some land became ponds. Landsat measured each of those places every
@@ -90,6 +89,7 @@ pytest -q                  # optional checks
 ```
 
 **Open the prototype:** open `outputs/app/index.html` in a browser (no server needed; only the basemap needs internet).
+Opened as a file the map is flat (2D); for the 3D map use the live site or `python -m http.server -d outputs/app`.
 The same app is online at <https://abduloxunov.github.io/artemis-heatprint/>.
 
 Expected runtime (clean clone, Windows laptop): install ~5 min, data step ~35 min, run ~6 min.
@@ -269,7 +269,6 @@ docs/SYSTEM_DESIGN.md         single source of truth: architecture, decisions, p
 docs/specs/                   module specs (mandatory layers, natural experiments, receipt engine,
                               web data contract, data sources, API)
 docs/benchmark_zones.geojson  OSM hot/cool benchmark zones (python -m src.benchmarks)
-docs/HeatPrint_slides.pdf     the pitch deck (10 slides)
 docs/screenshot_receipt.jpg   the screenshot at the top of this file
 assets/                       tashkent_districts.geojson (13 districts, OSM)
 config/scenes_pinned.csv      the Landsat scenes the data step downloads
