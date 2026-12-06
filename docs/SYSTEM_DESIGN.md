@@ -5,7 +5,7 @@ Decision log in the same commit. README.md explains how to run; this file explai
 the system is and why. Move sections longer than roughly one screen into docs/specs/
 and retain a summary and link here.
 
-Last updated: 2026-12-06 (renamed from DESIGN.md) by the team (with Claude Code).
+Last updated: 2026-12-06 (renamed from DESIGN.md; flowchart in section 2) by the team (with Claude Code).
 
 **Status: code freeze done.** The team chose HeatPrint on 2026-12-05. Implemented: the data step,
 the mandatory layers, the natural experiments, validation (incl. OSM benchmark zones), the Heat
@@ -40,15 +40,49 @@ the results. We did."*
 
 ## 2. Architecture
 
-```
-STAC (Planetary Computer) -> LST stack + QA mask -> per-scene anomaly -> summer composites
-land cover (IO LULC) + Landsat NDVI -> stable transitions 2017->2023
-            \___________________ 90 m analysis grid ___________________/
-                                   |
-          mandatory layers (hotspots, districts, factors, persistence) -> outputs/
-          natural-experiment engine (DiD, event study, spillover) -> price list + validation
-                                   |
-              static web app: map + time machine + Heat Receipt + proof view
+Batch pipeline in Python, run once (orange); the Heat Receipt runs live in the browser (teal).
+GitHub draws this chart; numbers are from the code-freeze run.
+
+```mermaid
+flowchart TD
+  subgraph SRC["Sources: Planetary Computer"]
+    L["Landsat 8/9 L2<br/>80 summer scenes 2014-2026"]
+    LC["IO LULC 10 m<br/>2017-2023"]
+    AUX["WorldPop 2025, Copernicus DEM"]
+  end
+  OSM["OSM: 13 districts, 29 benchmark zones<br/>run once, committed"]
+
+  F["1 Data step<br/>python -m src.fetch<br/>scenes pinned, cached in data/"]
+  T["2 LST stage<br/>LST in C, QA mask<br/>anomaly = LST - city median<br/>NDVI, albedo, land cover on 90 m grid"]
+  M["3 Mandatory stage<br/>hotspots, Gi*, stability<br/>districts, factors + SHAP, priority"]
+  E["4 Experiments stage<br/>changed cells vs 5 matched twins (DiD)<br/>event study, spillover"]
+  V["5 Validate stage<br/>back-test 463 sites, placebos<br/>held-out day, benchmark zones"]
+  W["6 Web stage<br/>grids + prices packed as JS<br/>outputs/app/"]
+  O[("outputs/<br/>tif, gpkg, csv")]
+  P["GitHub Pages<br/>on push to main"]
+
+  L --> F
+  LC --> F
+  AUX --> F
+  F --> T --> M --> E --> V --> W
+  OSM --> M
+  OSM --> V
+  M --> O
+  E --> O
+  V --> O
+  W --> P
+
+  subgraph LIVE["Browser, live: engine.js"]
+    D["User draws a site, picks a plan"] --> G["Grid lookup<br/>90 m cells and classes"]
+    G --> R["Sum: class price x change<br/>+ greenery + spillover rings"]
+    R --> RC["Heat Receipt<br/>on-site C, neighbours C,<br/>residents, canopy needed"]
+  end
+  P --> D
+
+  classDef batch fill:#fde7d9,stroke:#e8590c,color:#14201c
+  classDef live fill:#d9f1f2,stroke:#0a8f99,color:#14201c
+  class F,T,M,E,V,W batch
+  class D,G,R,RC,P live
 ```
 
 - No server: the receipt engine runs in the browser from exported coefficients and grids,
@@ -270,3 +304,4 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-06 | GitHub Pages workflow (`.github/workflows/pages.yml`) and the deploy | Claude Code | Oybek asked for the deploy and approved publishing the app |
 | 2026-12-05 | `specs/data_sources.md` inventory and live availability checks (GEE, Planetary Computer, Planet) | Claude Code | Team chooses which sources the pipeline uses |
 | 2026-12-06 | Rename to `SYSTEM_DESIGN.md` and link updates across repo | Claude Code | Team asked for the rename |
+| 2026-12-06 | Mermaid flowchart of the pipeline and the live receipt in section 2 (replaces the ASCII sketch) | Claude Code | Team asked for a flowchart in the design file |
