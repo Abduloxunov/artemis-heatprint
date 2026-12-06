@@ -342,13 +342,30 @@ Next (designed, not built):
   sensors or permit events that should trigger receipts. Landsat data arrive every ~8 days, so the
   satellite pipeline stays batch (see above).
 
-**Open items (to decide, not built):**
-- PlanetScope 3 m (Planet Education and Research access) for research or validation in one area:
-  confirm a sample of back-test conversions 2018 vs 2023 and find street trees that IO LULC labels
-  as built. No thermal band, so Landsat stays the only temperature source. Licence: imagery never
-  goes into the repo, app, slides or video; only derived numbers, citing Planet.
-- High-resolution maps (the team's own Tashkent images, Esri Wayback) for the same visual checks
-  and for close-up maps of chosen sites.
+**Next, after the hackathon (team decision 2026-12-06, designed, not built):**
+- Orchestration (Prefect) and server hardening (API keys, reverse proxy, CDN cache) as listed above.
+- **App layers as PMTiles.** Today the app loads the district, hotspot and priority vectors as one
+  `vectors.js` (~0.74 MB) and the raster layers as PNG overlays (~11 MB in `outputs/app/data/layers/`).
+  Plan: the `web` stage also writes `outputs/app/data/heatprint.pmtiles` (vector layers `districts`,
+  `hotspots`, `priority`; zoom 9–16, simplified per zoom) with tippecanoe, plus a raster PMTiles of the
+  LST, anomaly, persistence, NDVI and priority PNGs (zoom 10–15). The app draws them with
+  protomaps-leaflet by HTTP range requests, so GitHub Pages still serves it with no server. Tables,
+  counts and click lookups keep a small attributes-only JSON (no geometry), so the receipt and the
+  Proof sections do not change. Worth it when the app grows past one city or to 10 m layers; at
+  today's size the gain is load time on slow phones. Check: same feature counts and attribute values
+  as `vectors.js`, receipt tests unchanged.
+- **PlanetScope 3 m check (research and validation only).** Planet Education and Research account
+  (3,000 km²/month, 30-day delay, PlanetScope only). Two uses: (1) confirm a stratified sample of
+  ~60 back-test conversion sites (section 6) by visual reading of 2018 vs 2023 summer PlanetScope
+  scenes: was the site really cropland → built in that window, and when was it cleared (this also
+  dates the year −4 rise in the event study, section 8); (2) count street-tree canopy in ~20 built
+  cells that IO LULC labels as built, to size the tree loss it misses. Order clipped AOIs only (one
+  small test order first to read `quota_used`), keep imagery in `data/planet/` (never committed),
+  and publish only derived numbers (share of sites confirmed, canopy share) citing Planet. No
+  thermal band, so Landsat stays the only temperature source.
+- **High-resolution maps** (Esri Wayback, the team's own Tashkent images): the same visual checks
+  where Planet is cloudy, and close-up maps of chosen sites; view and trace only, under each
+  source's terms.
 
 ## 9. Decision log
 
@@ -396,6 +413,7 @@ Next (designed, not built):
 | 2026-12-06 | Map engine: MapLibre GL vector basemap (OpenFreeMap dark) with a 3D switch (buildings + 270 m heat columns, per-year in the Time machine), via `app/hp-gl.js`; Leaflet stays as the automatic fallback (file://, no WebGL, `?map=2d`) | Team wanted a distinctive vector/3D map instead of the common raster basemap; a Leaflet-shaped layer kept the four screens and the receipt code unchanged | Vector basemap under Leaflet only (no tilt); rewriting every screen for MapLibre (too risky before the deadline) | Davlatyor + Claude Code |
 | 2026-12-06 | Light theme (light vector map, white rail and cards), green gradient accent (lime → green → teal) instead of orange, app opens in 3D | Team preference after seeing the 3D map; green keeps the UI apart from the red/blue heat data colours | Dark map with light cards (tried first); orange accent | Davlatyor + Claude Code |
 | 2026-12-06 | Map presentation: drone-in tilt on open, slow orbit (Map + Time machine only, pauses on interaction, toggle), rising columns, hover readout of a block's anomaly, sky/fog and light, compact credits | Team wanted a more striking, alive demo map; orbit and intro are the map's own moves, so screen changes still refit the city | Always-on rotation on every screen (distracts while drawing a receipt) | Davlatyor + Claude Code |
+| 2026-12-06 | Development closed at 10:00. PMTiles app layers and the PlanetScope / high-res checks are designed in section 8 (Next, after the hackathon); Prefect and server hardening stay future plans | No time to build and test them before the deadline; PMTiles would touch `app.js` while the GUI is edited on another laptop; Planet orders need delivery time and quota | Build PMTiles now; order Planet scenes now | Team + Claude Code |
 
 ## 10. AI assistance log
 
@@ -416,3 +434,4 @@ Next (designed, not built):
 | 2026-12-06 | Literature review (4 research agents + report, kept outside the repo; unverified citations flagged there), `src/blur_check.py` + `tests/test_blur_check.py`, section 8 caveats | Claude Code | Team asked to implement the report; the blur model and its PSF widths come from the review and need team review |
 | 2026-12-06 | App layout redesign (rail, floating card, Montserrat) in `app/index.html`, `app/style.css`, `app/app.js` | Claude Code | Davlatyor asked for the redesign, chose the layout and theme, reviews the screens |
 | 2026-12-06 | MapLibre 3D map layer `app/hp-gl.js`, 3D heat columns in `app/app.js`, vendored MapLibre GL 5.24.1 | Claude Code | Davlatyor chose full 3D MapLibre over the safer options and reviews the screens |
+| 2026-12-06 | Section 8 plans for PMTiles app layers and the PlanetScope / high-res checks; test run (49 passed, PostGIS test needs the Docker DB) | Claude Code | Team asked to set up the open items before the 10:00 close |
