@@ -5,14 +5,14 @@ Decision log in the same commit. README.md explains how to run; this file explai
 the system is and why. Move sections longer than roughly one screen into docs/specs/
 and retain a summary and link here.
 
-Last updated: 2026-12-06 (renamed from DESIGN.md; flowchart in section 2) by the team (with Claude Code).
+Last updated: 2026-12-06 (README prose and slides by Oybek; renamed from DESIGN.md, flowchart in section 2) by the team (with Claude Code).
 
 **Status: code freeze done.** The team chose HeatPrint on 2026-12-05. Implemented: the data step,
 the mandatory layers, the natural experiments, validation (incl. OSM benchmark zones), the Heat
 Receipt (Python reference + JS) and the static app with its four screens; `outputs/` is committed
 from a full run and the clean-clone test passed. Cut: team-checked sites, site stories (the app's
-`story` field stays empty) and every stretch item (section 8). Left to the team: README prose,
-slides, video. Build order and gates: [docs/specs/build-plan.md](specs/build-plan.md).
+`story` field stays empty) and every stretch item (section 8). README prose and slides
+drafted 2026-12-06; left to the team: the video. Build order and gates: [docs/specs/build-plan.md](specs/build-plan.md).
 
 ## 1. Goal and user
 
@@ -298,12 +298,14 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | Receipt neighbours: each site cell stamps a disk of the last spill band; distances cached per site, sliders only rescale | A pairwise site × ring search froze the page for seconds on big or odd-shaped sites; now ~10 ms per update | per-update ring search | Oybek + Claude |
 | 2026-12-05 | App robustness: map keyboard off (arrows/space drive the Time machine), receipt errors caught and shown, shares normalised, tooltips cleared on screen change | Found in a review of demo-breaking paths | — | Oybek + Claude |
 | 2026-12-05 | Example receipt site must lie wholly inside New Tashkent; Proof intro says "hot summer day" | The old example straddled the district edge ("outside city limits"); the held-out day ranks 10th of 80, not a heatwave | — | Oybek + Claude |
-| 2026-12-05 | Benchmark zones built from OSM by `src/benchmarks.py` (tags + area only), mean anomaly over pixel centres inside each zone; validation reports hot/cool means, share as expected, ordered pairs and names every exception | The teammate who was to draw them could not come; OSM is independent of the model, so the test cannot be tuned to the result | hand-drawn zones; zones picked from the LST map (circular) | Oybek + Claude |
+| 2026-12-05 | Benchmark zones built from OSM by `src/benchmarks.py` (tags + area only), mean anomaly over pixel centres inside each zone; validation reports hot/cool means, share as expected, ordered pairs and names every exception | Hand-drawing zones would take time we did not have; OSM is independent of the model, so the test cannot be tuned to the result | hand-drawn zones; zones picked from the LST map (circular) | Oybek + Claude |
 | 2026-12-05 | Cut team-checked sites and all stretch items; SYSTEM_DESIGN.md audited against the code at code freeze | Time; no field visit possible | — | Oybek + Claude |
 | 2026-12-05 | App: "?" About window (how it works, Challenge 3 items 1–9 and where to see them, data sources, keys; opens once on first visit); map fits the 13 districts and refits on resize until the user moves it | Judges open the app alone; the old fit left the city small after a resize | — | Oybek + Claude |
 | 2026-12-05 | App demo-proofing: overview screens (Map, Time machine, Proof) refit the 13 districts after a receipt site zoom or a panel-width change unless the user moved the map; returning to the receipt zooms back to its site; a result chip on the map shows the on-site change and the canopy needed; Esc cancels only an unfinished drawing; map credits leave room for the scale bar; a popup receipt with no mapped land says so | QA under file:// and http at 1280×720, 1440×900 and 1920×1080: the Proof panel is wider so the city was cut off, the receipt total sat below the fold on a projector, Esc wiped a finished site | keeping any earlier view; scrolling the panel | Oybek + Claude |
 | 2026-12-05 | App Proof section 7: OSM benchmark zones (headline as-expected count, hot/cool means, dot plot, exceptions named, zones on the map with tooltips, click a dot to zoom) | An independent check of the heat map that a judge can recognise (bazaars, rail yards, parks, lakes); exceptions shown, not hidden | zone outlines on the Map screen (more clutter, map clicks would fight tooltips) | Oybek + Claude |
 | 2026-12-06 | Host the app on GitHub Pages: an Actions workflow publishes `outputs/app/` on pushes to main that touch it | Judges get a link instead of a clone; the app is already static with relative paths, so no code change | Pages from a branch folder (only `/` or `/docs`, and `/docs` holds the design docs); Netlify/Vercel (extra account) | Oybek + Claude |
+| 2026-12-06 | README prose and a 10-slide deck (`docs/HeatPrint_slides.pdf`) drafted from the code-freeze numbers; one app screenshot in `docs/screenshot_receipt.jpg` | The team asked for drafts in its own plain voice; every number was checked against `outputs/*.csv`; the deck shows the snapshot + NDVI baseline beating us on RMSE and names the benchmark exceptions | marketing-style deck; leaving README sections empty | Oybek + Claude |
+| 2026-12-06 | README and slide 10 list all three members with their roles (Davlatyor team lead) | The work was shared across the team; the submission names everyone | listing one person only | Team |
 | 2026-12-05 | Source inventory kept in `specs/data_sources.md`, linked from §3 | §3 lists only layers in use | Inventory in README | Team + Claude Code |
 | 2026-12-06 | Renamed `docs/DESIGN.md` to `docs/SYSTEM_DESIGN.md`; all links updated | The name says what the file is: the system design | keep DESIGN.md | Team + Claude Code |
 | 2026-12-06 | Record PlanetScope and high-resolution maps as open items in section 8 (research and validation only) | Team wants them; no time to build before the deadline; licence limits use to derived numbers | Add Planet to the pipeline now (no thermal band, rerun risk) | Team + Claude Code |
@@ -319,6 +321,7 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | Web app `app/` (engine, charts, four screens, copy) and its browser check | Claude Code | Oybek defined the four screens and the demo flow in the plan; team review of the screens pending |
 | 2026-12-05 | Benchmark zones script (`src/benchmarks.py`), benchmark test in `src/validate.py`, DESIGN/spec audit, README tables | Claude Code | Oybek asked for model-independent OSM zones; tags and sizes were chosen by Claude from that brief; team review of the zone list pending |
 | 2026-12-06 | GitHub Pages workflow (`.github/workflows/pages.yml`) and the deploy | Claude Code | Oybek asked for the deploy and approved publishing the app |
+| 2026-12-06 | README prose (sections 1, 2, 6, 7 and summaries), slide deck with speaker notes, app screenshots for the slides (headless Chrome) | Claude Code | Oybek asked for both in a plain human voice, fixed the storyline, and reviews the text and slides before submitting; the team list (three members and roles) was filled in from the team |
 | 2026-12-05 | `specs/data_sources.md` inventory and live availability checks (GEE, Planetary Computer, Planet) | Claude Code | Team chooses which sources the pipeline uses |
 | 2026-12-06 | Rename to `SYSTEM_DESIGN.md` and link updates across repo | Claude Code | Team asked for the rename |
 | 2026-12-06 | Mermaid flowchart of the pipeline and the live receipt in section 2 (replaces the ASCII sketch) | Claude Code | Team asked for a flowchart in the design file |
