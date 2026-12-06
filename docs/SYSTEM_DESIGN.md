@@ -128,7 +128,7 @@ flowchart TD
   can hide; map fits and flights aim at the part of the map the card leaves visible. Type: Montserrat
   (Google Fonts, system-font fallback offline). `python -m src.run --stage web` copies it to
   `outputs/app/` with the data; it opens from `file://` or any static server.
-  Live copy: <https://abduloxunov.github.io/gis-hackathon/>, deployed from `outputs/app/` by
+  Live copy: <https://abduloxunov.github.io/artemis-heatprint/>, deployed from `outputs/app/` by
   `.github/workflows/pages.yml` on every push to main that changes it.
 
 ## 3. Data

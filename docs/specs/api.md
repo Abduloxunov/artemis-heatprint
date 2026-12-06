@@ -102,4 +102,4 @@ from the repo root. The image holds only `api/`, `src/receipt.py` and `outputs/a
 dependencies). No authentication yet: put it behind a reverse proxy with access control before any
 public write access.
 
-Fallback: if the server is not ready, judges use <https://abduloxunov.github.io/gis-hackathon/> (static).
+Fallback: if the server is not ready, judges use <https://abduloxunov.github.io/artemis-heatprint/> (static).
