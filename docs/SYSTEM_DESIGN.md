@@ -181,7 +181,7 @@ held out: it is used by no composite, hotspot or model, only by validation.
 | Cropland → dry open land / → water | +4.24 °C (449 cells) / −2.28 °C (103 cells) |
 | Receipt prices per full cell | built +4.06, dry open +2.98, irrigated 0, water −2.79, trees −3.35 °C |
 | Event study, cropland → built | ≈ 0 (−0.5…+0.1) at 5–8 years before the conversion year; rises from year −4 (land clearing) to +3.3 °C at year 0 |
-| Spillover to unchanged cells | +1.05 / +0.73 / +0.51 / +0.36 °C at 0–90 / 90–180 / 180–270 / 270–360 m; +0.2 at 500 m |
+| Spillover to unchanged cells | +1.05 / +0.73 / +0.51 / +0.36 °C at 0–90 / 90–180 / 180–270 / 270–360 m; +0.2 at 500 m. Sensor blur alone could give all of the 0–90 m band and up to ~⅔ of 90–180 m, ≤ 21 % of 180–270 m and ≈ 0 beyond 270 m (section 6) |
 
 Pilot (earlier, 10 + 10 scenes, no matching): cropland → built ≈ +2.2 °C.
 
@@ -212,6 +212,7 @@ Code: `src/validate.py`, results in `outputs/validation.csv` and `validation_sit
 | Same, 113 sites ≥ 4 ha | HeatPrint RMSE 1.96, bias −0.25, r 0.60; snapshot on land cover 3.13, bias −1.86 |
 | Stronger ML baseline: snapshot LightGBM on land cover + NDVI | RMSE 1.97 (all) / 1.76 (≥ 4 ha), r 0.54 / 0.76, but bias −0.48 / −0.62: it under-predicts warming |
 | Pre-trend placebo: cropland → built cells built 2021–23, 2014–15 vs 2016–17 | +0.44 °C (−0.16…0.98) |
+| Spillover vs sensor blur (`src/blur_check.py`, `spillover_blur_check.csv`): the real 2018–2022 new built-up mask (3,935 cells) with a Gaussian thermal PSF, σ 64 / 75 / 94 m (L8 TIRS edge extent 184–198 m, Wenny et al. 2015; L9 requirement < 240 m), scaled to the measured on-site +3.36 °C (an upper bound for blur) | blur alone: 0–90 m +1.02…1.19 (observed 1.05: could all be blur); 90–180 m +0.23…0.46 (observed 0.73); 180–270 m +0.02…0.11 (observed 0.51); 270–360 m ≤ 0.01 (observed 0.36); 0 beyond. Warming beyond ~180 m is not sensor blur |
 | Fake treatment: random stable cropland / built-up cells | +0.02 (−0.26…0.35) / 0.00 (−0.13…0.13) °C |
 | Two estimates of the NDVI effect | η = −12.9 °C per NDVI (−13.5…−12.2) in unchanged cells; −10.6 on converted cells |
 | Unseen heatwave scene 2026-07-20 | r = 0.81 with the 2022–2026 mean anomaly; persistent hotspots: precision 0.70, recall 0.56 (base rate 0.12) |
@@ -253,6 +254,7 @@ MODIS cross-check (stretch).
 | price_list.csv | DiD effect per transition with CI, naive difference, per-full-cell price, cells, ha | — |
 | receipt_prices.csv | receipt price per class with 90 % interval and its source | — |
 | spillover.csv, event_study.csv | warming by distance; yearly treated − control by event year | — |
+| spillover_blur_check.csv | per distance band: observed spillover and the spillover thermal blur alone would give (σ 64 / 75 / 94 m) | — |
 | district_heat_debt.csv | °C·ha implied by each district's 2018–2022 conversions | 4 |
 | validation.csv, validation_sites.csv | back-test, placebos, held-out scene, benchmarks; per-site results | — |
 | benchmark_zones.csv | per OSM benchmark zone: expected hot/cool, area, pixels, mean anomaly, as expected | — |
@@ -264,7 +266,25 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 
 ## 8. Limitations and scope decisions
 
-- LST is surface temperature at ~11:00, not air temperature or health risk.
+- LST is surface temperature at ~11:00, not air temperature or health risk. Surface heat-island
+  contrasts are several times larger than air-temperature ones (Venter et al. 2021, Sci. Adv.).
+- How to read the method's weak spots (from the literature review of 2026-12-06):
+  - Pre-trend placebo +0.44 °C: not significant, but a non-significant pre-test is not proof of
+    parallel trends (Roth 2022). The event study is flat 5–8 years before the land-cover change and
+    rises from year −4, which fits land clearing before IO LULC labels a cell built (the placebo
+    window falls in those years for the 2021 cohort). Re-running it on the 2023 cohort only and with
+    a later clearing date needs the data cache (not done).
+  - Controls are matched on the before anomaly A0 and distance to the centre; matching on a pre-period
+    outcome can bias DiD through regression to the mean (Daw & Hatfield 2018). A covariate-only and an
+    unmatched DiD next to the headline are the check (needs the data cache; not done).
+  - Spillover: the 0–90 m band is within thermal blur (row in section 6); claim warming from ~180 m on.
+  - +3.36 °C is irrigated fields → built in an oasis city. In dry cities building on bare land can
+    cool the surface, so always name the starting class. It is a cell-level conversion effect, not a
+    city-wide heat-island figure (global daytime SUHI means are ~1–1.5 °C).
+  - The tree price (−3.35 °C vs irrigated green) is within, and at the high end of, European estimates
+    (Schwaab et al. 2021): plausible, not conservative.
+  - The snapshot LightGBM ranks sites better (RMSE, r); HeatPrint has no under-prediction bias. The
+    DiD answers "how much does this change cost", the snapshot model "where is it hot".
 - WorldPop 2025 sums to 2.41 M residents inside the districts, below the official ~3.1 M:
   resident counts are relative and likely low.
 - IO LULC errors; it labels street trees as built, so in-city tree loss is invisible to it
@@ -362,6 +382,7 @@ Next (designed, not built):
 | 2026-12-06 | OGC API – Features and – Processes on the API (`/ogc`) | GIS software and city systems connect without custom code | WFS 2.0 / WPS (older XML standards) | Team + Claude Code |
 | 2026-12-06 | New `publish` stage: rasters as Cloud-Optimized GeoTIFFs (values verified identical) + STAC catalog in `outputs/stac/` | Standard, cloud-readable outputs; rasters grow ~34 % (overviews), acceptable for the repo | Plain GeoTIFFs; COGs without overviews | Team + Claude Code |
 | 2026-12-06 | Yearly ingestion (`src/ingest.py`, `.github/workflows/ingest.yml`): append-only scene pin, rerun, pull request for review; `YEARS` extends to the latest pinned summer, analysis windows fixed | Keeps results reproducible and reviewed while the city gets new summers | Re-pinning from scratch (changes old results); auto-merge to main | Team + Claude Code |
+| 2026-12-06 | Spillover blur check (`src/blur_check.py`, web stage) and the method caveats in section 8 | A judge asked whether the 0–90 m spillover is sensor blur; the literature review flagged placebo, matching and framing points | Claiming the whole spillover curve unqualified | Team + Claude Code |
 
 ## 10. AI assistance log
 
@@ -379,3 +400,4 @@ Next (designed, not built):
 | 2026-12-06 | Mermaid flowchart of the pipeline and the live receipt in section 2 (replaces the ASCII sketch) | Claude Code | Team asked for a flowchart in the design file |
 | 2026-12-06 | `api/` (FastAPI service, Dockerfile), `app/config.js`, `app/server.js`, `tests/test_api.py` + `tests/engine_real.js` (API vs browser engine on real data), `docs/specs/api.md`, roadmap; research report on pipeline improvements (kept outside the repo) | Claude Code | Team asked for an API, a database and a server switch with a GitHub Pages fallback; team deploys it on its own server |
 | 2026-12-06 | PostGIS store and schema, OGC API, docker-compose (`api/`), COG + STAC `publish` stage (`src/publish.py`, `tests/test_publish.py`), yearly ingestion (`src/ingest.py`, `src/stac.py` append, `src/config.py` YEARS, `.github/workflows/ingest.yml`, `tests/test_ingest.py`) | Claude Code | Team asked for ingestion, COG, OGC API and PostGIS in the code; team deploys and tests on its server |
+| 2026-12-06 | Literature review (4 research agents + report, kept outside the repo; unverified citations flagged there), `src/blur_check.py` + `tests/test_blur_check.py`, section 8 caveats | Claude Code | Team asked to implement the report; the blur model and its PSF widths come from the review and need team review |

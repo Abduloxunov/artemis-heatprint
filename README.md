@@ -246,6 +246,7 @@ src/fetch.py                  data step (python -m src.fetch)
 src/run.py                    pipeline (python -m src.run): lst, indices, landcover, hotspots,
                               districts, factors, priority, experiments, validate, export_web, publish
 src/publish.py                Cloud-Optimized GeoTIFFs + STAC catalog (last stage of src.run)
+src/blur_check.py             how much of the spillover thermal blur alone could produce (web stage)
 src/ingest.py                 yearly ingestion: appends new scenes to config/scenes_pinned.csv
 src/benchmarks.py             rebuilds the benchmark zones from OSM (not needed to reproduce)
 src/pilot_natural_experiments.py  first pilot, kept for the record
