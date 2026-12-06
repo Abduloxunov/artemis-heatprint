@@ -114,11 +114,17 @@
   L.control.zoom({ position: "bottomright" }).addTo(map);
   // The panel card floats over the right side of the map (bottom on narrow screens): every fit and fly
   // aims at the part of the map the card leaves visible.
+  // Phones: narrow screen or touch-only. The card is a bottom sheet there (its collapsed peek strip still covers the bottom).
+  const NARROW = () => matchMedia("(max-width: 760px)").matches;
+  const TOUCH = matchMedia("(hover: none) and (pointer: coarse)").matches;
+  const PHONE = NARROW() || TOUCH;
   const cover = () => {
     const d = $("#dock");
-    if (!d || document.body.classList.contains("panel-off")) return [0, 0];
+    if (!d) return [0, 0];
     const r = d.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect();
-    return innerWidth <= 760 ? [0, Math.max(0, m.bottom - r.top)] : [Math.max(0, m.right - r.left), 0];
+    if (NARROW()) return r.height ? [0, Math.min(m.height * 0.6, Math.max(0, m.bottom - r.top))] : [0, 0];
+    if (document.body.classList.contains("panel-off")) return [0, 0];
+    return [Math.max(0, m.right - r.left), 0];
   };
   const fitBounds0 = map.fitBounds.bind(map), flyTo0 = map.flyTo.bind(map);
   map.fitBounds = (b, o = {}) => {
@@ -154,7 +160,7 @@
       setTimeout(() => {
         if (map._3d) return;
         map.set3D(true, false, 2600);
-        setTimeout(() => { if (map.orbitOn === undefined) map.setOrbit(true); }, 2700);
+        if (!PHONE) setTimeout(() => { if (map.orbitOn === undefined) map.setOrbit(true); }, 2700);  // phones: no auto-orbit (battery, fights touch)
       }, 450);
     });
   }
@@ -728,7 +734,9 @@
           + (R.onsite_c <= 0 ? "no canopy needed" : t === null ? "trees alone cannot offset it" : `${pct(t)} tree canopy keeps it heat-neutral`);
         return;
       }
-      h.textContent = !this.pts.length ? "Click on the map to start drawing a site"
+      h.textContent = TOUCH ? (!this.pts.length ? "Tap the map to start drawing a site"
+          : this.pts.length < 3 ? "Keep tapping to add corners" : "Tap the yellow corner or Finish shape")
+        : !this.pts.length ? "Click on the map to start drawing a site"
         : this.pts.length < 3 ? "Keep clicking to add corners" : "Click the yellow corner or double-click to finish";
     },
 
@@ -738,7 +746,7 @@
       const pt = map.latLngToContainerPoint(e.latlng);
       const last = this.pts[this.pts.length - 1];
       if (last && map.latLngToContainerPoint(last).distanceTo(pt) < 6) return;
-      if (this.pts.length >= 3 && map.latLngToContainerPoint(this.pts[0]).distanceTo(pt) < 12) { this.finish(); return; }
+      if (this.pts.length >= 3 && map.latLngToContainerPoint(this.pts[0]).distanceTo(pt) < (TOUCH ? 24 : 12)) { this.finish(); return; }
       this.pts.push(e.latlng);
       this.drawSketch();
     },
@@ -1213,7 +1221,7 @@
   let current = null;
   function go(name) {
     if (!SCREENS[name]) name = "map";
-    if (current === name) return;
+    if (current === name) { setPanel(true); return; }  // tapping the open tab shows a collapsed sheet again
     if (current) SCREENS[current].leave();
     CH.hideTip();
     const prev = current;
@@ -1244,6 +1252,18 @@
     setTimeout(() => { if (!moved && current !== "receipt") fitCity(); }, 280);
   }
   if (dockBtn) dockBtn.onclick = () => setPanel(document.body.classList.contains("panel-off"));
+  // the phone sheet animates its height: refit once it has its final size
+  const dockEl = $("#dock");
+  let dockT = 0;
+  const refitDock = () => {
+    clearTimeout(dockT);
+    dockT = setTimeout(() => {
+      if (!NARROW() || moved || current === "receipt") return;
+      if (map.gl && (map.gl.isEasing() || map.gl.isMoving())) { refitDock(); return; }  // let the 3D tilt finish
+      fitCity();
+    }, 200);
+  };
+  if (dockEl && window.ResizeObserver) new ResizeObserver(refitDock).observe(dockEl);
   map.on("click", e => { const s = SCREENS[current]; if (s.click) s.click(e); });
   map.on("mousemove", e => { if (current === "receipt") ReceiptScreen.move(e); });
   map.on("dblclick", () => { if (current === "receipt") ReceiptScreen.finish(); });
@@ -1312,6 +1332,7 @@
   ProofScreen.init();
   const startHash = location.hash;  // before go() writes #map
   go(location.hash.slice(1) || "map");
+  if (PHONE) setPanel(false);  // phones open on the map; a tab (or the peek strip) opens the sheet
   // Until the user pans or zooms, keep the whole city in view when the window changes size
   // (projector, full screen, dev tools).
   let resizeT = 0;

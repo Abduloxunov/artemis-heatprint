@@ -5,6 +5,7 @@
 
 **Live (static site, GitHub Pages):** <https://abduloxunov.github.io/artemis-heatprint/>
 **Demo (full version with server):** <https://heatprint-tashkent-33c06e676bc0.herokuapp.com>
+The live site works on a laptop and on a phone.
 
 For ten years Tashkent has been running heat experiments on itself. Fields became housing,
 empty plots became parks, some land became ponds. Landsat measured each of those places every
@@ -223,12 +224,12 @@ Limitations:
   noisier than large ones.
 - Cut for time: field visits to check sites, emissivity correction, a MODIS cross-check, and
   scenarios for New Tashkent.
-- The app is made for laptop and desktop screens. The mobile UI is not ready yet: we ran out of
-  time.
+- The phone layout (bottom tabs, bottom sheet, tap to draw a receipt) was added on the last
+  morning and is tested less than the laptop view.
 
 Future plans:
 
-1. A finished mobile UI, so the map and the Heat Receipt work well on a phone.
+1. More phone polish and testing on real devices.
 2. The items cut for time above: field visits, emissivity correction, a MODIS cross-check and
    scenarios for New Tashkent.
 
