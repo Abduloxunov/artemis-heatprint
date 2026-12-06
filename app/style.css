@@ -268,18 +268,68 @@ a.zlink:hover { text-decoration: underline; }
 .legend.cats i.dash { background: transparent; border: 2px dashed #555; box-sizing: border-box; }
 .maplegend .legend + b { display: block; margin-top: 8px; }
 
-/* narrow screens: slim rail, the card becomes a bottom sheet */
+/* narrow screens (phones): bottom tab bar, the card becomes a bottom sheet */
 @media (max-width: 760px) {
-  :root { --rail: 64px; --gap: 8px; }
-  .rail button span { font-size: 9px; }
+  :root { --rail: 0px; --gap: 12px; --tabbar: calc(64px + env(safe-area-inset-bottom, 0px)); --sheet: 58vh; }
   body, body.s-proof { --card-w: auto; --card-space: 0px; }
-  #dock { top: auto; left: var(--gap); width: auto; height: 52vh; }
-  body.panel-off #dock { transform: translateY(calc(100% + var(--gap))); }
-  .dock-toggle { left: calc(50% - 16px); top: -16px; }
+  body.panel-off { --sheet: 76px; }
+  main { inset: 0; }
+  #loading { inset: 0; }
+  /* tab bar */
+  .rail { inset: auto 0 0 0; width: 100%; height: var(--tabbar); flex-direction: row; align-items: stretch; gap: 2px;
+    padding: 6px 6px env(safe-area-inset-bottom, 0px); border-right: 0; border-top: 1px solid var(--line);
+    box-shadow: 0 -4px 18px rgba(16,24,40,.08); }
+  .rail-logo, .rail-gap { display: none; }
+  .rail button { flex: 1 1 0; min-width: 0; justify-content: center; gap: 3px; padding: 4px 2px; min-height: 48px; }
+  .rail button span { font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .rail button svg { width: 22px; height: 22px; }
+  .rail button.rail-help { flex: 0 0 56px; }
+  .rail button.active::before { left: 22%; right: 22%; top: -6px; bottom: auto; width: auto; height: 3px; border-radius: 0 0 3px 3px; }
+  /* bottom sheet */
+  #dock { top: auto; left: 0; right: 0; bottom: var(--tabbar); width: auto; height: var(--sheet); transition: height .25s ease; }
+  body.panel-off #dock { transform: none; }
+  #panel { border-radius: 18px 18px 0 0; box-shadow: 0 -8px 28px rgba(16,24,40,.16); padding: 26px 16px 28px;
+    overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  body.panel-off #panel { overflow: hidden; }
+  .dock-toggle, body.panel-off .dock-toggle { left: calc(50% - 28px); top: -14px; width: 56px; height: 28px; border-radius: 14px; }
+  .dock-toggle::before { content: ""; position: absolute; inset: -8px -12px; }  /* bigger tap area */
   .dock-toggle svg { transform: rotate(90deg); }
-  body.panel-off .dock-toggle { left: calc(50% - 16px); top: -48px; }
   body.panel-off .dock-toggle svg { transform: rotate(-90deg); }
-  .brand-chip, .maplegend { display: none; }  /* the rail logo is the brand; keeps the map switch clear */
+  .brand-chip, .maplegend { display: none !important; }
+  /* map controls: switch top-right, no zoom buttons (pinch works), credits above the sheet */
+  body .maplibregl-ctrl-top-right, .leaflet-top.leaflet-right { right: 0; top: 0; }
+  .maplibregl-ctrl-top-right .maplibregl-ctrl { margin: 12px 12px 0 0; }
+  .maplibregl-ctrl-group:has(.maplibregl-ctrl-zoom-in), .leaflet-control-zoom { display: none !important; }
+  body .maplibregl-ctrl-bottom-right, body .maplibregl-ctrl-bottom-left, .leaflet-bottom { bottom: calc(var(--tabbar) + var(--sheet)); transition: bottom .25s ease; }
+  body .maplibregl-ctrl-bottom-right, body .leaflet-bottom.leaflet-right { right: 0; max-width: 100%; }
+  body .maplibregl-ctrl-attrib, body .maplibregl-ctrl-attrib.maplibregl-compact { max-width: calc(100vw - 24px); }
+  .leaflet-right { right: 0; }
+  body .hp-switch button { min-height: 40px; padding: 6px 10px; }
+  .maphint { top: 66px; left: 12px; right: 12px; transform: none; white-space: normal; text-align: center; border-radius: 14px; padding: 8px 12px; }
+  /* time machine */
+  .year-big { left: 12px; top: 12px; font-size: 30px; padding: 8px 12px 9px; }
+  .year-big small { font-size: 11px; }
+  .timebar { left: 12px; right: 12px; width: auto; transform: none; bottom: calc(var(--tabbar) + var(--sheet) + 10px);
+    padding: 8px 10px; gap: 8px; flex-wrap: wrap; transition: bottom .25s ease; }
+  .timebar input[type=range] { min-width: 120px; height: 32px; }
+  .play { width: 40px; height: 40px; }
+  .seg button { min-height: 36px; padding: 5px 9px; }
+  /* panel content */
+  #panel .tbl, .modal-box .tbl { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .two { grid-template-columns: 1fr; }
+  body.s-proof .facts, body.s-proof .facts.three { grid-template-columns: 1fr 1fr; }
+  .btn { min-height: 40px; }
+  select.sel { min-height: 40px; }
+  label.opt { padding: 7px 0; }
+  details > summary { min-height: 40px; align-items: center; }
+  .slider-row { grid-template-columns: 12px 1fr 48px; row-gap: 2px; padding: 4px 0; }
+  .slider-row input { grid-column: 1 / -1; grid-row: 2; height: 32px; }
+  body .hp-pop .maplibregl-popup-content, body .leaflet-popup-content { min-width: 0; max-width: calc(100vw - 48px); }
+  /* help window: full screen */
+  .modal { padding: 0; align-items: stretch; }
+  .modal-box { max-width: none; max-height: none; height: 100%; border-radius: 0; padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+    -webkit-overflow-scrolling: touch; }
+  .modal-close { position: sticky; top: 0; float: right; width: 40px; height: 40px; margin: -4px -4px 0 8px; z-index: 2; }
 }
 
 /* MapLibre 3D map (hp-gl.js) */
