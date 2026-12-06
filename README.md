@@ -250,7 +250,6 @@ src/blur_check.py             how much of the spillover thermal blur alone could
 src/ingest.py                 yearly ingestion: appends new scenes to config/scenes_pinned.csv
 src/planet_check.py           PlanetScope 3 m check of the back-test sites (optional; needs a Planet key; derived numbers only)
 src/benchmarks.py             rebuilds the benchmark zones from OSM (not needed to reproduce)
-src/pilot_natural_experiments.py  first pilot, kept for the record
 app/                          static web app source (copied to outputs/app/ by the web stage);
                               config.js = server switch (off), server.js = project register panel
 api/                          optional server: REST + OGC API, project database (SQLite or PostGIS,

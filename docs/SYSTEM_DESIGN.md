@@ -12,7 +12,7 @@ the mandatory layers, the natural experiments, validation (incl. OSM benchmark z
 Receipt (Python reference + JS) and the static app with its four screens; `outputs/` is committed
 from a full run and the clean-clone test passed. Cut: team-checked sites, site stories (the app's
 `story` field stays empty) and every stretch item (section 8). README prose and slides
-drafted 2026-12-06; left to the team: the video. Build order and gates: [docs/specs/build-plan.md](specs/build-plan.md).
+drafted 2026-12-06; left to the team: the video.
 
 ## 1. Goal and user
 
@@ -108,7 +108,6 @@ flowchart TD
   projection fields and its dates). Yearly ingestion: `src/ingest.py` (below, section 8).
   Run once and committed, not part of `src.run`: `python -m src.fetch --districts` (district
   polygons) and `python -m src.benchmarks` (benchmark zones), both from OSM.
-  `src/pilot_natural_experiments.py` is the original pilot, kept for the record.
   All parameters live in `src/config.py`. Pipeline ↔ app interface:
   [docs/specs/web-data-contract.md](specs/web-data-contract.md); receipt arithmetic:
   [docs/specs/receipt-engine.md](specs/receipt-engine.md).
@@ -420,6 +419,7 @@ Next (designed, not built):
 | 2026-12-06 | Map presentation: drone-in tilt on open, slow orbit (Map + Time machine only, pauses on interaction, toggle), rising columns, hover readout of a block's anomaly, sky/fog and light, compact credits | Team wanted a more striking, alive demo map; orbit and intro are the map's own moves, so screen changes still refit the city | Always-on rotation on every screen (distracts while drawing a receipt) | Davlatyor + Claude Code |
 | 2026-12-06 | Development closed at 10:00. PMTiles app layers and the PlanetScope / high-res checks are designed in section 8 (Next, after the hackathon); Prefect and server hardening stay future plans | No time to build and test them before the deadline; PMTiles would touch `app.js` while the GUI is edited on another laptop; Planet orders need delivery time and quota | Build PMTiles now; order Planet scenes now | Team + Claude Code |
 | 2026-12-06 | PlanetScope 3 m check of the back-test labels (`src/planet_check.py`): one 2018 and one 2023 clear August scene, SR harmonised to Sentinel-2, clipped to the 116 sites both cover; NDVI direction, link to Landsat warming, green inside IO LULC built; derived numbers only | Shows the labels and the warming with an independent sensor; one clip keeps quota and licence risk low | Visual reading only (slower, not reproducible); whole-city order | Team + Claude Code |
+| 2026-12-06 | Submission cleanup: removed the superseded pilot script (`src/pilot_natural_experiments.py`), the hackathon build schedule (`docs/specs/build-plan.md`), empty-folder placeholders, and the JS test file from the published app (`check_engine.js` stays in `app/` and runs in pytest) | Judges get only what runs or documents the system | Keep them "for the record" (git history keeps them) | Team + Claude Code |
 
 ## 10. AI assistance log
 

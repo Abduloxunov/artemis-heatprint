@@ -250,7 +250,7 @@ def run() -> dict:
     if APP_OUT.exists():
         shutil.rmtree(APP_OUT)
     if APP_SRC.exists():
-        shutil.copytree(APP_SRC, APP_OUT, ignore=shutil.ignore_patterns("sample", "data"))
+        shutil.copytree(APP_SRC, APP_OUT, ignore=shutil.ignore_patterns("sample", "data", "check_engine.js"))
     DATA.mkdir(parents=True, exist_ok=True)
     lay, legends = layers(L)
     h, w = grid.shape(C.RES_CELL)
