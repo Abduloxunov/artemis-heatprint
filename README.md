@@ -1,7 +1,7 @@
 # HeatPrint
 
 > **Uzspace Hackathon 2026, Challenge 3: Urban Heat Islands (Tashkent)**
-> Team: **Xushnazarov Oybek, Abdulokhunov Davlatyor, Tolibjonov Dilshodbek**
+> Team **Artemis**: Xushnazarov Oybek, Abdulokhunov Davlatyor, Tolibjonov Dilshodbek
 
 **Live demo:** <https://abduloxunov.github.io/gis-hackathon/>
 **Slides:** [docs/HeatPrint_slides.pdf](docs/HeatPrint_slides.pdf)
