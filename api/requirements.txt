@@ -1,0 +1,8 @@
+# Server only (the Docker image): the API needs the receipt maths, not the pipeline
+fastapi
+uvicorn
+numpy
+scipy
+shapely>=2
+pyproj
+psycopg[binary]

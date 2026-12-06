@@ -25,9 +25,10 @@ def _keep(item) -> bool:
     )
 
 
-def search_landsat(cat) -> list:
+def search_landsat(cat, years=None) -> list:
+    """Clear summer scenes of the configured years (or of `years`), in date order."""
     items = []
-    for y in C.YEARS:
+    for y in C.YEARS if years is None else years:
         res = cat.search(
             collections=["landsat-c2-l2"],
             bbox=lonlat_bbox(),
@@ -39,13 +40,36 @@ def search_landsat(cat) -> list:
     return sorted(items, key=lambda i: i.datetime)
 
 
+PINNED_COLUMNS = ["id", "date", "platform", "cloud_cover"]
+
+
+def pinned_row(item) -> list:
+    p = item.properties
+    return [item.id, item.datetime.strftime("%Y-%m-%d"), p["platform"], p["eo:cloud_cover"]]
+
+
 def write_pinned(items) -> None:
     C.CONFIG_DIR.mkdir(exist_ok=True)
     with open(C.SCENES_PINNED, "w", newline="", encoding="utf-8") as f:
-        w = csv.writer(f)
-        w.writerow(["id", "date", "platform", "cloud_cover"])
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(PINNED_COLUMNS)
         for i in items:
-            w.writerow([i.id, i.datetime.strftime("%Y-%m-%d"), i.properties["platform"], i.properties["eo:cloud_cover"]])
+            w.writerow(pinned_row(i))
+
+
+def append_pinned(items) -> None:
+    """Add rows at the end of the pinned list. Existing rows are never changed or reordered."""
+    if not C.SCENES_PINNED.exists():
+        write_pinned(items)
+        return
+    old = C.SCENES_PINNED.read_bytes()
+    eol = "\r\n" if b"\r\n" in old else "\n"  # keep the file's own line endings
+    with open(C.SCENES_PINNED, "a", newline="", encoding="utf-8") as f:
+        if old and not old.endswith(b"\n"):
+            f.write(eol)
+        w = csv.writer(f, lineterminator=eol)
+        for i in items:
+            w.writerow(pinned_row(i))
 
 
 def read_pinned() -> list[dict]:

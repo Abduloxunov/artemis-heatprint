@@ -28,3 +28,6 @@ Thumbs.db
 
 # osmnx HTTP cache (district download)
 cache/
+
+# API database (saved projects), never committed
+*.sqlite3

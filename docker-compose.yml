@@ -1,0 +1,40 @@
+# HeatPrint server: PostGIS project register + API + app. Spec: docs/specs/api.md
+#   docker compose up -d --build        ->  http://<server>:8000  (API docs /docs, OGC API /ogc)
+# Set HP_DB_PASSWORD in the environment or a .env file (never committed) before the first start.
+# Fallback without a server: the static app on GitHub Pages.
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: heatprint
+      POSTGRES_USER: heatprint
+      POSTGRES_PASSWORD: ${HP_DB_PASSWORD:-heatprint}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./api/db/schema.sql:/docker-entrypoint-initdb.d/10_schema.sql:ro
+    ports:
+      - "127.0.0.1:${HP_DB_PORT:-5432}:5432"   # local only (QGIS on the server); set HP_DB_PORT if 5432 is taken
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U heatprint -d heatprint"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    environment:
+      HP_DATABASE_URL: postgresql://heatprint:${HP_DB_PASSWORD:-heatprint}@db:5432/heatprint
+      HP_API_ENABLED: ${HP_API_ENABLED:-1}
+    depends_on:
+      db:
+        condition: service_healthy
+    # load districts, hotspots and priority areas (idempotent), then serve
+    command: sh -c "python -m api.load_layers && uvicorn api.main:app --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+volumes:
+  pgdata:

@@ -1,0 +1,93 @@
+{
+  "type": "Feature",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://stac-extensions.github.io/projection/v2.0.0/schema.json"
+  ],
+  "id": "lst_summer_2025",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          69.108805,
+          41.14942
+        ],
+        [
+          69.536746,
+          41.148221
+        ],
+        [
+          69.53907,
+          41.431143
+        ],
+        [
+          69.109276,
+          41.432354
+        ],
+        [
+          69.108805,
+          41.14942
+        ]
+      ]
+    ]
+  },
+  "bbox": [
+    69.108805,
+    41.148221,
+    69.53907,
+    41.432354
+  ],
+  "properties": {
+    "title": "Summer LST 2025",
+    "description": "Mean summer LST (deg C) 2025, 30 m, QA-masked. Mean land surface temperature (deg C), summer 2025, 10 scenes",
+    "gsd": 30.0,
+    "start_datetime": "2025-06-01T00:00:00Z",
+    "end_datetime": "2025-08-31T23:59:59Z",
+    "proj:code": "EPSG:32642",
+    "proj:shape": [
+      1047,
+      1197
+    ],
+    "proj:transform": [
+      30.0,
+      0.0,
+      509130.0,
+      0.0,
+      -30.0,
+      4586760.0
+    ],
+    "datetime": null
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../catalog.json",
+      "type": "application/json",
+      "title": "HeatPrint outputs"
+    },
+    {
+      "rel": "collection",
+      "href": "./collection.json",
+      "type": "application/json",
+      "title": "HeatPrint Tashkent: summer heat rasters"
+    },
+    {
+      "rel": "parent",
+      "href": "./collection.json",
+      "type": "application/json",
+      "title": "HeatPrint Tashkent: summer heat rasters"
+    }
+  ],
+  "assets": {
+    "data": {
+      "href": "../../lst_summer_2025.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "title": "Summer LST 2025",
+      "roles": [
+        "data"
+      ]
+    }
+  },
+  "collection": "heatprint-tashkent"
+}

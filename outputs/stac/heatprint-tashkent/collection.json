@@ -1,0 +1,121 @@
+{
+  "type": "Collection",
+  "id": "heatprint-tashkent",
+  "stac_version": "1.1.0",
+  "description": "Raster outputs of the HeatPrint pipeline for Tashkent: summer land surface temperature from Landsat 8/9 Collection 2 Level-2 (QA-masked), hotspot layers, factor layers and the cooling priority score. Cloud-Optimized GeoTIFFs in EPSG:32642 (UTM 42N).",
+  "links": [
+    {
+      "rel": "root",
+      "href": "../catalog.json",
+      "type": "application/json",
+      "title": "HeatPrint outputs"
+    },
+    {
+      "rel": "item",
+      "href": "./albedo_recent.json",
+      "type": "application/geo+json"
+    },
+    {
+      "rel": "item",
+      "href": "./gi_star_cluster.json",
+      "type": "application/geo+json"
+    },
+    {
+      "rel": "item",
+      "href": "./gi_star_z.json",
+      "type": "application/geo+json"
+    },
+    {
+      "rel": "item",
+      "href": "./hotspot_persistence.json",
+      "type": "application/geo+json"
+    },
+    {
+      "rel": "item",
+      "href": "./hotspot_years.json",
+      "type": "application/geo+json"
+    },
+    {
+      "rel": "item",
+      "href": "./lst_anomaly_recent.json",
+      "type": "application/geo+json"
+    },
+    {
+      "rel": "item",
+      "href": "./lst_heldout_2026-07-20.json",
+      "type": "application/geo+json"
+    },
+    {
+      "rel": "item",
+      "href": "./lst_obs_count.json",
+      "type": "application/geo+json"
+    },
+    {
+      "rel": "item",
+      "href": "./lst_summer_2024.json",
+      "type": "application/geo+json"
+    },
+    {
+      "rel": "item",
+      "href": "./lst_summer_2025.json",
+      "type": "application/geo+json"
+    },
+    {
+      "rel": "item",
+      "href": "./lst_summer_2026.json",
+      "type": "application/geo+json"
+    },
+    {
+      "rel": "item",
+      "href": "./ndvi_recent.json",
+      "type": "application/geo+json"
+    },
+    {
+      "rel": "item",
+      "href": "./priority_score.json",
+      "type": "application/geo+json"
+    },
+    {
+      "rel": "parent",
+      "href": "../catalog.json",
+      "type": "application/json",
+      "title": "HeatPrint outputs"
+    }
+  ],
+  "title": "HeatPrint Tashkent: summer heat rasters",
+  "extent": {
+    "spatial": {
+      "bbox": [
+        [
+          69.108805,
+          41.148221,
+          69.53907,
+          41.432354
+        ]
+      ]
+    },
+    "temporal": {
+      "interval": [
+        [
+          "2014-06-01T00:00:00Z",
+          "2026-08-31T23:59:59Z"
+        ]
+      ]
+    }
+  },
+  "license": "other",
+  "keywords": [
+    "urban heat island",
+    "land surface temperature",
+    "Landsat",
+    "Tashkent"
+  ],
+  "providers": [
+    {
+      "name": "HeatPrint",
+      "roles": [
+        "processor"
+      ]
+    }
+  ]
+}

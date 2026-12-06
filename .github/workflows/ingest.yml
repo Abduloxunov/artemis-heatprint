@@ -1,0 +1,111 @@
+# Yearly ingestion. After each summer, look for new clear Landsat scenes on the Planetary
+# Computer STAC (python -m src.ingest, same filter as the data step). Only when there are new
+# scenes: data step, pipeline, tests, then a pull request with config/scenes_pinned.csv and
+# outputs/ on branch ingest/<date>. The team reviews it before merge; Pages deploys from main only.
+# Raw data stay in data/ (HP_DATA_DIR) on the runner and are never committed.
+# Needs the repo setting "Allow GitHub Actions to create and approve pull requests".
+name: Yearly scene ingestion
+
+on:
+  schedule:
+    - cron: "17 3 15 9 *"  # 15 September, 03:17 UTC: after the June-August scene window
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Only report new scenes (no data step, run or pull request)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: ingest
+  cancel-in-progress: false
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      HP_DATA_DIR: ${{ github.workspace }}/data
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements.txt
+
+      - name: Install
+        run: pip install -r requirements.txt
+
+      - name: Look for new scenes
+        id: ingest
+        shell: bash
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          args=()
+          if [ "$DRY_RUN" = "true" ]; then args+=(--dry-run); fi
+          python -m src.ingest "${args[@]}" | tee "$RUNNER_TEMP/ingest.txt"
+          { echo '```'; cat "$RUNNER_TEMP/ingest.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Data step
+        if: steps.ingest.outputs.new_scenes != '0' && !inputs.dry_run
+        run: python -m src.fetch
+
+      - name: Pipeline
+        if: steps.ingest.outputs.new_scenes != '0' && !inputs.dry_run
+        run: python -m src.run
+
+      - name: Tests
+        if: steps.ingest.outputs.new_scenes != '0' && !inputs.dry_run
+        run: python -m pytest -q
+
+      - name: Open pull request
+        if: steps.ingest.outputs.new_scenes != '0' && !inputs.dry_run
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.ref_name }}
+          NEW_SCENES: ${{ steps.ingest.outputs.new_scenes }}
+          NEW_YEARS: ${{ steps.ingest.outputs.new_years }}
+        run: |
+          branch="ingest/$(date -u +%Y-%m-%d)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add config/scenes_pinned.csv outputs
+          # Guard: raw data and Planet imagery must never be committed
+          if git diff --cached --name-only | grep -E '^data/|(^|/)planet/'; then
+            echo "::error::data/ or planet/ files are staged; refusing to commit"
+            exit 1
+          fi
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            exit 0
+          fi
+          git commit -m "Ingest $NEW_SCENES new Landsat scene(s): summer $NEW_YEARS"
+          git push --force origin "$branch"
+          {
+            echo "Automated yearly ingestion: $NEW_SCENES new scene(s), summer $NEW_YEARS."
+            echo
+            echo "Reran \`python -m src.fetch\`, \`python -m src.run\` and the tests. Review the"
+            echo "outputs (and whether the analysis windows in \`src/config.py\` should move) before merging;"
+            echo "the app goes live through the Pages deploy on main."
+            echo
+            echo '```'
+            cat "$RUNNER_TEMP/ingest.txt"
+            echo '```'
+          } > "$RUNNER_TEMP/body.md"
+          if gh pr view "$branch" --json state -q .state 2>/dev/null | grep -q OPEN; then
+            echo "Pull request for $branch already open; branch updated"
+          else
+            gh pr create --base "$BASE" --head "$branch" \
+              --title "Ingest $NEW_SCENES new Landsat scene(s) (summer $NEW_YEARS)" \
+              --body-file "$RUNNER_TEMP/body.md"
+          fi

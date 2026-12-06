@@ -1,4 +1,4 @@
-/* HeatPrint web app: four screens over one Leaflet map.
+/* HeatPrint web app: four screens over one map (MapLibre 3D via hp-gl.js, or Leaflet as the fallback).
    Data: window.HP (data/*.js written by src/export_web.py, see docs/specs/web-data-contract.md),
    receipt arithmetic: HPEngine (engine.js), charts: HPCharts (charts.js), prose: HP_COPY (copy.js). */
 (function () {
@@ -111,7 +111,24 @@
 
   // ------------------------------------------------------------------ map
   const map = L.map("map", { zoomControl: false, minZoom: 9, maxZoom: 18, preferCanvas: true, keyboard: false, zoomSnap: 0.25 });
-  L.control.zoom({ position: "topleft" }).addTo(map);
+  L.control.zoom({ position: "bottomright" }).addTo(map);
+  // The panel card floats over the right side of the map (bottom on narrow screens): every fit and fly
+  // aims at the part of the map the card leaves visible.
+  const cover = () => {
+    const d = $("#dock");
+    if (!d || document.body.classList.contains("panel-off")) return [0, 0];
+    const r = d.getBoundingClientRect(), m = map.getContainer().getBoundingClientRect();
+    return innerWidth <= 760 ? [0, Math.max(0, m.bottom - r.top)] : [Math.max(0, m.right - r.left), 0];
+  };
+  const fitBounds0 = map.fitBounds.bind(map), flyTo0 = map.flyTo.bind(map);
+  map.fitBounds = (b, o = {}) => {
+    const p = L.point(o.padding || [0, 0]);
+    return fitBounds0(b, Object.assign({}, o, { paddingTopLeft: p, paddingBottomRight: p.add(cover()) }));
+  };
+  map.flyTo = (ll, z, o) => {
+    const zz = z === undefined ? map.getZoom() : z, [cx, cy] = cover();
+    return flyTo0(map.unproject(map.project(L.latLng(ll), zz).add([cx / 2, cy / 2]), zz), zz, o);
+  };
   for (const [name, z] of [["rasters", 300], ["shapes", 410], ["cells", 420], ["labels", 640]]) map.createPane(name).style.zIndex = z;
   map.getPane("labels").style.pointerEvents = "none";
   const [lon0, lat0, lon1, lat1] = M.bbox4326;
@@ -127,6 +144,20 @@
   };
   map.on("movestart", () => { if (!fitting) moved = true; });
   fitCity();
+  // MapLibre: fit again once the map has its style and final size
+  // ...then a drone-in: the flat city tilts into 3D (columns rise) and starts a slow orbit.
+  // These camera moves are the map's own, so they do not count as the user moving the map.
+  if (L.isGL) {
+    map.coverFn = cover;
+    map.on("glload", () => {
+      if (!moved && current !== "receipt") fitCity();
+      setTimeout(() => {
+        if (map._3d) return;
+        map.set3D(true, false, 2600);
+        setTimeout(() => { if (map.orbitOn === undefined) map.setOrbit(true); }, 2700);
+      }, 450);
+    });
+  }
   // Esri basemaps: no API key needed (CARTO now requires one). Labels sit above the heat layers.
   const ESRI = "https://server.arcgisonline.com/ArcGIS/rest/services/{svc}/MapServer/tile/{z}/{y}/{x}";
   const base = {
@@ -140,7 +171,7 @@
   let baseName = "Streets";
   base.Streets.addTo(map);
   labels.addTo(map);
-  L.control.layers(base, null, { position: "topleft" }).addTo(map);
+  L.control.layers(base, null, { position: "topright" }).addTo(map);
   L.control.scale({ imperial: false }).addTo(map);
   map.attributionControl.addAttribution("Landsat 8/9 (USGS) via Planetary Computer · IO LULC · WorldPop 2025");
   function setBase(name) {
@@ -187,6 +218,80 @@
       if (want !== map.hasLayer(shapes[k])) { if (want) shapes[k].addTo(map); else map.removeLayer(shapes[k]); }
     }
   }
+  // 3D heat columns (MapLibre map only, with the 3D switch): 270 m blocks inside the 13 districts, raised and
+  // coloured by the heat anomaly; the time machine shows the selected summer, the other screens hide them.
+  const Heat3D = (() => {
+    if (!L.isGL) return { sync() {} };
+    const K = 3, ID = "hp-heat3d", blocks = [];
+    for (let r = 0; r + K <= G.ny; r += K) for (let c = 0; c + K <= G.nx; c += K) {
+      const cells = [];
+      for (let dr = 0; dr < K; dr++) for (let dc = 0; dc < K; dc++) cells.push((r + dr) * G.nx + c + dc);
+      if (!cells.some(i => D.district[i])) continue;
+      const x = G.x0 + c * G.dx, y = G.y1 - r * G.dx, s = K * G.dx;
+      const ring = [[x, y], [x + s, y], [x + s, y - s], [x, y - s], [x, y]].map(([X, Y]) => { const q = E.fromUTM(X, Y); return [q[1], q[0]]; });
+      blocks.push({ ring, cells, d: districtAt(cells[4]) || districtAt(cells[0]) });
+    }
+    let shown = "", visible = false, riseRaf = 0;
+    // columns grow out of the ground when they appear
+    function rise() {
+      const gl = map.gl, t0 = performance.now(), T = 1500;
+      cancelAnimationFrame(riseRaf);
+      const step = now => {
+        const t = Math.min(1, (now - t0) / T), k = 1 - Math.pow(1 - t, 3);
+        if (gl.getLayer(ID)) gl.setPaintProperty(ID, "fill-extrusion-height", ["*", ["get", "h"], k]);
+        if (t < 1) riseRaf = requestAnimationFrame(step);
+      };
+      riseRaf = requestAnimationFrame(step);
+    }
+    // hover readout: heat of the block under the mouse
+    map.hoverFn = e => {
+      const gl = map.gl;
+      if (!visible || !gl.getLayer(ID)) return null;
+      const f = gl.queryRenderedFeatures(e.point, { layers: [ID] })[0];
+      if (!f) return null;
+      const p = f.properties, cls = p.a > 0.05 ? "hot" : p.a < -0.05 ? "cool" : "";
+      const when = current === "time" ? "Summer " + TimeScreen.year : "Summers " + RECENT;
+      return `<div class="hov"><b class="${cls}">${sgn(p.a)} °C</b> <span>vs city median</span><div class="muted">${esc(p.d || "Tashkent")} · 270 m block · ${esc(when)}</div></div>`;
+    };
+    function data(k) {  // k: index into M.years, or null for the recent anomaly
+      const at = k === null ? anomAt : i => { const v = D.anomYears[k * N + i]; return v === -128 ? null : v / 10; };
+      const features = [];
+      for (const b of blocks) {
+        let s = 0, n = 0;
+        for (const i of b.cells) { const v = at(i); if (v !== null) { s += v; n++; } }
+        if (n < 3) continue;
+        const a = s / n;
+        features.push({ type: "Feature", geometry: { type: "Polygon", coordinates: [b.ring] },
+          properties: { h: Math.max(12, (a + 3) * 110), c: deltaColor(a), a: Math.round(a * 10) / 10, d: b.d || "" } });
+      }
+      return { type: "FeatureCollection", features };
+    }
+    return {
+      sync() {
+        const gl = map.gl;
+        const want = map._3d && (current === "map" || (current === "time" && TimeScreen.mode === "heat"));
+        const key = !want ? "" : current === "time" ? "y" + TimeScreen.year : "recent";
+        map._ready(() => {
+          if (!gl.getSource(ID)) {
+            gl.addSource(ID, { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+            gl.addLayer({ id: ID, type: "fill-extrusion", source: ID, layout: { visibility: "none" },
+              paint: { "fill-extrusion-color": ["get", "c"], "fill-extrusion-height": ["*", ["get", "h"], 0], "fill-extrusion-opacity": 0.92,
+                "fill-extrusion-vertical-gradient": true } }, map._before);
+          }
+          if (key && key !== shown) {
+            const k = current === "time" ? M.years.indexOf(TimeScreen.year) : null;
+            gl.getSource(ID).setData(data(k >= 0 ? k : null));
+          }
+          shown = key || shown;
+          gl.setLayoutProperty(ID, "visibility", want ? "visible" : "none");
+          if (want && !visible) rise();
+          visible = want;
+        });
+      },
+    };
+  })();
+  map.on("3d", () => Heat3D.sync());
+
   function legendHTML(key, title) {
     const lg = M.legends[key];
     if (!lg) return "";
@@ -336,7 +441,7 @@
           series: [
             { name: "Overlap with the previous year (Jaccard)", color: "#3d3d3d",
               pts: st.filter(r => ok(r.jaccard_vs_previous_year)).map(r => [r.year, r.jaccard_vs_previous_year, `${r.year}: <b>${num(r.jaccard_vs_previous_year, 2)}</b> overlap with ${r.year - 1}`]) },
-            { name: "Share of today's persistent hotspots already hot", color: "#c2410c",
+            { name: "Share of today's persistent hotspots already hot", color: "#0d9488",
               pts: st.map(r => [r.year, r.share_of_persistent_hot_this_year, `${r.year}: <b>${pct(r.share_of_persistent_hot_this_year)}</b> of today's hotspot area was hot`]) },
           ],
         });
@@ -421,6 +526,7 @@
       big.innerHTML = `${y}<small>${this.mode === "heat" ? "Summer heat anomaly" : "Land cover"}</small>`;
       mapLegend(this.mode === "heat" ? legendHTML("anomaly", "Heat anomaly, °C vs city median") : legendHTML("lulc", "Land cover (IO LULC, 90 m majority)"));
       if (this.cell >= 0) this.renderCell();
+      Heat3D.sync();
     },
 
     setMode(m) {
@@ -470,7 +576,7 @@
       CH.line(box, {
         x: [x0 - 0.5, x1 + 0.5], y: [Math.floor(Math.min(-1, ...vals)), Math.ceil(Math.max(1, ...vals))], height: 170,
         xTicks: M.years.filter(y => y % 2 === 0), yFmt: v => sgn(v, 0), yLabel: "°C vs city",
-        series: [{ name: "This place", color: "#c2410c",
+        series: [{ name: "This place", color: "#0d9488",
           pts: M.years.map((y, k) => [y, ys[k], `${y}: <b>${sgn(ys[k])} °C</b> vs city median`]).filter(p => ok(p[1])) }],
         vline: this.year,
       });
@@ -560,7 +666,8 @@
         <div id="r-sliders" style="margin-top:8px">${RC.map(k => `<div class="slider-row"><i style="background:${M.classColors[k]}"></i><span>${esc(SHORT[k])}</span>
           <input type="range" min="0" max="100" step="1" data-k="${k}"><b data-v="${k}"></b></div>`).join("")}</div>
         <h3>3 · The receipt</h3>
-        <div id="r-card" class="receipt"></div>`;
+        <div id="r-card" class="receipt"></div>
+        <div id="r-server" hidden></div>`;
       $("#r-new").onclick = () => this.clear();
       $("#r-clear").onclick = () => this.clear();
       $("#r-example").onclick = () => this.example();
@@ -706,6 +813,7 @@
     },
     setSite(ll, cells) {
       this.closed = true;
+      this.siteLL = ll;  // read by server.js (optional server mode)
       this.siteBounds = L.latLngBounds(ll);
       this.sketch.clearLayers();
       this.band.setLatLngs([]);
@@ -816,6 +924,7 @@
         <div class="r-foot">${this.evidence()}</div>
         <div class="barcode"></div><div class="r-id">THANK YOU FOR PLANNING COOLER</div>`;
       $$(".r-alt", el).forEach(r => { r.onclick = () => this.setPreset(r.dataset.p); });
+      document.dispatchEvent(new CustomEvent("hp:receipt"));  // server.js listens (optional server mode)
     },
 
     enter() {
@@ -853,7 +962,7 @@
 
   // ------------------------------------------------------------------ screen 4: proof
   const SCATTER = [
-    { id: "predicted_c", label: "HeatPrint", model: "HeatPrint (natural", color: "#c2410c" },
+    { id: "predicted_c", label: "HeatPrint", model: "HeatPrint (natural", color: "#0d9488" },
     { id: "snapshot_c", label: "Snapshot: land cover", model: "Snapshot model, land cover (", color: "#4b5563" },
     { id: "snapshot_ndvi_c", label: "Snapshot: + NDVI", model: "Snapshot model, land cover +", color: "#4b5563" },
     { id: "price_only_c", label: "Prices only", model: "HeatPrint, class prices", color: "#4b5563" },
@@ -1111,15 +1220,30 @@
     current = name;
     $$("#tabs button[data-screen]").forEach(b => b.classList.toggle("active", b.dataset.screen === name));
     $$("#panel > section").forEach(s => { s.hidden = s.dataset.screen !== name; });
-    document.body.className = "s-" + name;
+    document.body.className = document.body.className.replace(/\bs-\w+/g, "").trim() + " s-" + name;
+    setPanel(true);  // choosing a screen always shows its card
     $("#panel").scrollTop = 0;
     map.invalidateSize();
     // overview screens show the city: after a receipt site zoom, or when the panel width changed and the user has not moved
     if (name !== "receipt" && (prev === "receipt" || !moved)) fitCity();
     SCREENS[name].enter();
+    Heat3D.sync();
+    map.orbitScreen = name === "map" || name === "time";  // the receipt and the proof stay still
     if (location.hash !== "#" + name) history.replaceState(null, "", "#" + name);
   }
   $$("#tabs button[data-screen]").forEach(b => { b.onclick = () => go(b.dataset.screen); });
+  // hide / show the card; until the user moves the map, the city is refitted to the space it leaves
+  const dockBtn = $("#panel-toggle");
+  function setPanel(open) {
+    if (!dockBtn || open === !document.body.classList.contains("panel-off")) return;
+    document.body.classList.toggle("panel-off", !open);
+    const t = open ? "Hide panel" : "Show panel";
+    dockBtn.title = t;
+    dockBtn.setAttribute("aria-label", t);
+    dockBtn.setAttribute("aria-expanded", String(open));
+    setTimeout(() => { if (!moved && current !== "receipt") fitCity(); }, 280);
+  }
+  if (dockBtn) dockBtn.onclick = () => setPanel(document.body.classList.contains("panel-off"));
   map.on("click", e => { const s = SCREENS[current]; if (s.click) s.click(e); });
   map.on("mousemove", e => { if (current === "receipt") ReceiptScreen.move(e); });
   map.on("dblclick", () => { if (current === "receipt") ReceiptScreen.finish(); });
@@ -1204,4 +1328,5 @@
   if (!seen && !startHash) About.open();  // first visit without a deep link: show how it works
   loading.classList.add("done");
   window.HeatPrint = { go, map, screens: SCREENS };  // for the browser console
+  window.HPReceiptScreen = ReceiptScreen;  // for server.js (optional server mode)
 })();

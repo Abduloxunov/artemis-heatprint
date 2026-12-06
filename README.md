@@ -1,9 +1,9 @@
 # HeatPrint
 
 > **Uzspace Hackathon 2026, Challenge 3: Urban Heat Islands (Tashkent)**
-> Team: **Xushnazarov Oybek, Abdulokhunov Davlatyor, Tolibjonov Dilshodbek**
+> Team **Artemis**: Abdulokhunov Davlatyor (lead), Xushnazarov Oybek, Xalimov Muhammadjon, Tolibjonov Dilshodbek
 
-**Live demo:** <https://abduloxunov.github.io/gis-hackathon/>
+**Live demo:** <https://abduloxunov.github.io/artemis-heatprint/>
 **Slides:** [docs/HeatPrint_slides.pdf](docs/HeatPrint_slides.pdf)
 **Video:** `<video link>`
 
@@ -18,9 +18,10 @@ list that a planner can use before anything is built.
 
 | Name | Role |
 |---|---|
-| Abdulokhunov Davlatyor | Team lead. Repository setup and working rules, live demo deployment (GitHub Pages), demo testing |
-| Xushnazarov Oybek | Data pipeline, natural-experiment method, Heat Receipt engine, validation, web app |
-| Tolibjonov Dilshodbek | Problem research and scope, first design document, data sources and benchmark review |
+| Abdulokhunov Davlatyor | Team lead. GIS pipelines and data acquisition, PlanetScope validation, repository and live demo deployment |
+| Xushnazarov Oybek | Web app and front end, data pipeline |
+| Xalimov Muhammadjon | Research and data science |
+| Tolibjonov Dilshodbek | UI/UX and front end |
 
 We built HeatPrint together over the 24 hours: we picked the idea as a team, split the work
 above, and reviewed the results, the slides and the video together. The benchmark zones in
@@ -56,8 +57,10 @@ How we get the answer:
 
 The app has four screens: **Map** (where it is hot, districts, drivers, priorities),
 **Time machine** (every summer since 2014 and what the land became), **Heat Receipt** and
-**Proof**. It is static: no server, no keys, the numbers are computed in the browser from the
-exported coefficients. There is no AI agent in the app; we decided against it early.
+**Proof**, on a light 3D map (MapLibre: tilt for buildings and heat columns; it falls back to a
+flat Leaflet map without WebGL). It is static: no server, no keys, the numbers are computed in
+the browser from the exported coefficients. An optional server mode adds an API and a project
+register (section 3). There is no AI agent in the app; we decided against it early.
 
 Who it is for: city planners, the permit authority, and greening programmes that need to
 compare plans in degrees, not adjectives.
@@ -67,8 +70,8 @@ compare plans in degrees, not adjectives.
 **Requirements:** Python 3.11+, ~1 GB disk, internet (Microsoft Planetary Computer, WorldPop), no accounts or keys.
 
 ```bash
-git clone https://github.com/Abduloxunov/gis-hackathon.git
-cd gis-hackathon
+git clone https://github.com/Abduloxunov/artemis-heatprint.git
+cd artemis-heatprint
 python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
@@ -87,9 +90,35 @@ pytest -q                  # optional checks
 ```
 
 **Open the prototype:** open `outputs/app/index.html` in a browser (no server needed; only the basemap needs internet).
-The same app is online at <https://abduloxunov.github.io/gis-hackathon/>.
+The same app is online at <https://abduloxunov.github.io/artemis-heatprint/>.
 
 Expected runtime (clean clone, Windows laptop): install ~5 min, data step ~35 min, run ~6 min.
+
+**Optional server mode** (API + project register; spec in [docs/specs/api.md](docs/specs/api.md)):
+
+```bash
+uvicorn api.main:app --port 8000   # app + API at http://localhost:8000, API docs at /docs
+```
+
+```bash
+docker compose up -d --build       # same with a PostGIS database, on a server
+```
+
+Set `HP_DB_PASSWORD` first; if port 5432 is taken on your machine, also set `HP_DB_PORT` (e.g. 55440).
+
+**Yearly update** (new summer scenes; also runs as a GitHub Action every 15 September):
+
+```bash
+python -m src.ingest --dry-run     # list new scenes; without --dry-run it appends them, then fetch + run
+```
+
+**PlanetScope check** (optional, needs a Planet Education and Research key in `PL_API_KEY`; not
+needed to reproduce `outputs/`):
+
+```bash
+python -m src.planet_check search && python -m src.planet_check order
+python -m src.planet_check download && python -m src.planet_check analyse
+```
 
 ## 4. Results
 
@@ -108,8 +137,9 @@ Expected runtime (clean clone, Windows laptop): install ~5 min, data step ~35 mi
 | Placebos (should be ≈ 0) | pre-trend +0.44 (−0.16…0.98); fake treatment +0.02 / 0.00 °C | validation.csv |
 | Held-out day 2026-07-20 | r = 0.81 with the 2022–2026 anomaly map; hotspot precision 0.70, recall 0.56 (base rate 0.12) | validation.csv |
 | OSM benchmark zones (15 hot, 14 cool) | hot +2.96 °C, cool −4.52 °C; 27 of 29 as expected; 97.1 % of hot–cool pairs ordered | validation.csv, benchmark_zones.csv |
+| PlanetScope 3 m check, 116 back-test sites (2018 vs 2023) | NDVI fell on 65 % of fields → built-up sites; r = −0.31 with the Landsat warming; 14 % of "built-up" land cover is green at 3 m | planet_check.csv |
 
-Output files are listed in [docs/DESIGN.md](docs/DESIGN.md#outputs).
+Output files are listed in [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md#7-outputs).
 
 In plain words: about a tenth of the city is hot on most clear summer days, Sergeli is the
 hottest district (46.1 °C mean summer surface temperature, 26 % of it hotspot), and greenery is
@@ -119,7 +149,7 @@ water and trees are the cheapest way back.
 ## 5. Methodology and data sources
 
 Short version. The full reasoning, every parameter and the decision log are in
-[docs/DESIGN.md](docs/DESIGN.md).
+[docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md).
 
 1. **Land surface temperature.** Landsat 8/9 Collection 2 Level-2 thermal band, summers
    2014–2026, clouds and bad pixels removed with QA_PIXEL and ST_QA. Each scene becomes an
@@ -153,7 +183,8 @@ changes and testing those prices on changes the model did not see.
 | Elevation | Copernicus DEM GLO-30, Planetary Computer `cop-dem-glo-30` | GLO-30 release | Copernicus DEM licence (free, with attribution) |
 | District boundaries | OpenStreetMap admin_level=6 relations (13 districts) → `assets/tashkent_districts.geojson` | retrieved 2026-12-05 | © OpenStreetMap contributors, ODbL 1.0 |
 | Benchmark zones | OpenStreetMap polygons (parks, forest, water; industrial, railway, car parks, markets) → `docs/benchmark_zones.geojson` | retrieved 2026-12-05 | © OpenStreetMap contributors, ODbL 1.0 |
-| Basemap (app only) | Esri World Light Gray Canvas, World Imagery | live tiles | Esri terms of use, attribution shown |
+| PlanetScope (validation only) | Planet Labs PBC, PlanetScope surface reflectance, harmonised to Sentinel-2, one 187 km² clip | 2018-08-06, 2023-08-28 | Planet Education and Research licence: imagery not redistributed, only derived numbers in `outputs/planet_check*.csv` |
+| Basemap (app only) | OpenFreeMap Positron vector tiles (3D map); Esri World Light Gray Canvas (flat map); Esri World Imagery (satellite view) | live tiles | © OpenMapTiles, © OpenStreetMap contributors; Esri terms of use; attribution shown |
 
 ## 6. Validation and limitations
 
@@ -167,6 +198,7 @@ uses something the prices never saw.
 | Placebos | The same DiD where nothing happened: random unchanged fields, random unchanged built-up, and the years before building | +0.02 °C, 0.00 °C, +0.44 °C (CI −0.16…0.98, includes 0) |
 | Unseen day | 2026-07-20, a hot day (10th hottest of 80) kept out of every calculation | r = 0.81 with our 2022–2026 map; 70 % of our hotspots were hot that day (random 12 %), we caught 56 % of that day's hotspots |
 | Benchmark zones | 29 OpenStreetMap places picked by tag and size only (markets, rail yards, industry; parks, forest, water) | hot +2.96 °C, cool −4.52 °C; 27 of 29 on the expected side; 97.1 % of hot–cool pairs ordered |
+| Another satellite | PlanetScope 3 m images of 116 back-test sites, summer 2018 vs 2023, a sensor the model never used | greenness fell on 65 % of fields that became built-up and rose on 13 of 14 built-up sites that became green; its change correlates r = −0.31 with the warming we measured |
 
 Two things we want to be upfront about. First, the snapshot + NDVI model beats us on RMSE
 (1.97 vs 2.14). It also under-predicts warming, and it cannot give a causal price, an
@@ -180,8 +212,11 @@ Limitations:
   health risk measure.
 - WorldPop gives 2.41 M people inside the districts, against an official ~3.1 M. Resident counts
   are relative and probably low.
-- IO LULC makes mistakes, and it labels street trees as built-up. That is why greenery comes from
-  Landsat NDVI and not from the land-cover classes.
+- IO LULC makes mistakes, and it labels street trees as built-up (PlanetScope shows 14 % of its
+  "built-up" is green at 3 m). That is why greenery comes from Landsat NDVI and not from the
+  land-cover classes.
+- One PlanetScope image per summer cannot tell a harvested field from cleared land, so the
+  Planet check confirms the direction of the changes, not every single site.
 - Cooling conversions are rare (built-up → trees is about 6 ha), so the tree price comes from
   the NDVI model and is less certain than the built-up price.
 - Prices are Tashkent averages for 2017–2023. A single site can differ, and small sites are
@@ -201,16 +236,20 @@ What Claude Code did:
   priorities, natural experiments, validation, web export) and the tests;
 - the web app in `app/` (map, time machine, receipt engine, charts, proof screen);
 - the OSM benchmark-zone script (`src/benchmarks.py`) and the GitHub Pages workflow;
-- first drafts of `docs/DESIGN.md`, `docs/specs/`, this README's wording and the slide deck,
+- the app redesign (icon rail, floating panel, light 3D MapLibre map in `app/hp-gl.js`);
+- the optional server (`api/`: REST + OGC API, PostGIS, Docker), the COG + STAC outputs, the
+  yearly ingestion workflow and the PlanetScope check (`src/planet_check.py`);
+- first drafts of `docs/SYSTEM_DESIGN.md`, `docs/specs/`, this README's wording and the slide deck,
   plus the app screenshots for the slides.
 
 What we did ourselves: chose the idea after rejecting several more generic ones, set the plan,
 parameters and checkpoints, ran the pipeline and read every result, reviewed the method
-changes (including the stronger baseline), asked for the model-independent OSM check, defined the four screens and the demo flow, and reviewed
+changes (including the stronger baseline), asked for the model-independent OSM check and the
+PlanetScope check, defined the four screens, the app layout and theme and the demo flow, and reviewed
 the README, slides and video. We own the results, including the parts that did not go our way.
 
 There is no AI model inside the product. The app runs measured coefficients in the browser.
-A dated log of AI-assisted work is in [docs/DESIGN.md](docs/DESIGN.md), section 10.
+A dated log of AI-assisted work is in [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md), section 10.
 
 ## Repository layout
 
@@ -218,9 +257,9 @@ A dated log of AI-assisted work is in [docs/DESIGN.md](docs/DESIGN.md), section 
 README.md                     how to run + results (this file)
 CLAUDE.md                     working rules for AI-assisted edits
 requirements.txt              Python dependencies
-docs/DESIGN.md                single source of truth: architecture, decisions, parameters
-docs/specs/                   module specs (build plan, mandatory layers, natural experiments,
-                              receipt engine, web data contract)
+docs/SYSTEM_DESIGN.md         single source of truth: architecture, decisions, parameters
+docs/specs/                   module specs (mandatory layers, natural experiments, receipt engine,
+                              web data contract, data sources, API)
 docs/benchmark_zones.geojson  OSM hot/cool benchmark zones (python -m src.benchmarks)
 docs/HeatPrint_slides.pdf     the pitch deck (10 slides)
 docs/screenshot_receipt.jpg   the screenshot at the top of this file
@@ -228,12 +267,21 @@ assets/                       tashkent_districts.geojson (13 districts, OSM)
 config/scenes_pinned.csv      the Landsat scenes the data step downloads
 src/fetch.py                  data step (python -m src.fetch)
 src/run.py                    pipeline (python -m src.run): lst, indices, landcover, hotspots,
-                              districts, factors, priority, experiments, validate, export_web
+                              districts, factors, priority, experiments, validate, export_web, publish
+src/publish.py                Cloud-Optimized GeoTIFFs + STAC catalog (last stage of src.run)
+src/blur_check.py             how much of the spillover thermal blur alone could produce (web stage)
+src/ingest.py                 yearly ingestion: appends new scenes to config/scenes_pinned.csv
+src/planet_check.py           PlanetScope 3 m check of the back-test sites (optional; needs a Planet key; derived numbers only)
 src/benchmarks.py             rebuilds the benchmark zones from OSM (not needed to reproduce)
-src/pilot_natural_experiments.py  first pilot, kept for the record
-app/                          static web app source (copied to outputs/app/ by the web stage)
+app/                          static web app source (copied to outputs/app/ by the web stage);
+                              hp-gl.js = 3D MapLibre map, vendor/ = Leaflet + MapLibre,
+                              config.js = server switch (off), server.js = project register panel
+api/                          optional server: REST + OGC API, project database (SQLite or PostGIS,
+                              api/db/schema.sql), Dockerfile
+docker-compose.yml            PostGIS + API on a server
 tests/                        pytest checks (python -m pytest -q)
-outputs/                      deliverables (committed), incl. outputs/app/index.html
+outputs/                      deliverables (committed), incl. outputs/app/index.html, outputs/stac/
 .github/workflows/pages.yml   publishes outputs/app/ to GitHub Pages
+.github/workflows/ingest.yml  yearly ingestion, opens a pull request with the new results
 data/                         input data (NOT committed; see Quick start)
 ```
