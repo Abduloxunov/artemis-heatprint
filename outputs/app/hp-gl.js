@@ -245,19 +245,29 @@
     }
     _wire() {
       const g = this.gl;
+      // touch: a tap shows the hover readout (there is no hover); it hides itself after a few seconds or on a pan
+      g.on("touchstart", () => { this._lastTouch = performance.now(); });
+      const touchy = () => performance.now() - (this._lastTouch || -1e9) < 1500;
+      const hover = (e, s) => {
+        const h = s && s.tooltip ? s.tooltip : !s && this.hoverFn ? this.hoverFn(e) : null;
+        if (h) this._tip(h, this._ev(e).latlng, false);
+        else this._tipOff(false);
+        clearTimeout(this._tipT);
+        if (h && touchy()) this._tipT = setTimeout(() => this._tipOff(false), 3500);
+      };
       g.on("click", e => {
         const s = this._hit(e);
         if (s && s.popup) this._popup(s.popup, s.kind === "circle" ? s.getLatLng() : this._ev(e).latlng);
+        else if (touchy()) hover(e, s);
         this._emit("click", this._ev(e));
       });
       g.on("mousemove", e => {
         const s = this._hit(e);
         g.getCanvas().style.cursor = s ? "pointer" : "";
-        const h = s && s.tooltip ? s.tooltip : !s && this.hoverFn ? this.hoverFn(e) : null;
-        if (h) this._tip(h, this._ev(e).latlng, false);
-        else this._tipOff(false);
+        hover(e, s);
         this._emit("mousemove", this._ev(e));
       });
+      g.on("dragstart", () => { if (touchy()) this._tipOff(false); });
       g.on("dblclick", e => this._emit("dblclick", this._ev(e)));
       g.on("movestart", e => {
         if (e && e.originalEvent) this._userMoved = true;
