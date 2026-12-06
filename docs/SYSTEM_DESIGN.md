@@ -259,6 +259,14 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
   "is 30 % canopy enough for Tashkent?", New Tashkent scenarios. Team-checked sites were cut too;
   the OSM benchmark zones are the independent map check instead.
 
+**Open items (to decide, not built):**
+- PlanetScope 3 m (Planet Education and Research access) for research or validation in one area:
+  confirm a sample of back-test conversions 2018 vs 2023 and find street trees that IO LULC labels
+  as built. No thermal band, so Landsat stays the only temperature source. Licence: imagery never
+  goes into the repo, app, slides or video; only derived numbers, citing Planet.
+- High-resolution maps (the team's own Tashkent images, Esri Wayback) for the same visual checks
+  and for close-up maps of chosen sites.
+
 ## 9. Decision log
 
 | When | Decision | Why | Rejected alternatives | Who |
@@ -291,6 +299,7 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-06 | Host the app on GitHub Pages: an Actions workflow publishes `outputs/app/` on pushes to main that touch it | Judges get a link instead of a clone; the app is already static with relative paths, so no code change | Pages from a branch folder (only `/` or `/docs`, and `/docs` holds the design docs); Netlify/Vercel (extra account) | Oybek + Claude |
 | 2026-12-05 | Source inventory kept in `specs/data_sources.md`, linked from §3 | §3 lists only layers in use | Inventory in README | Team + Claude Code |
 | 2026-12-06 | Renamed `docs/DESIGN.md` to `docs/SYSTEM_DESIGN.md`; all links updated | The name says what the file is: the system design | keep DESIGN.md | Team + Claude Code |
+| 2026-12-06 | Record PlanetScope and high-resolution maps as open items in section 8 (research and validation only) | Team wants them; no time to build before the deadline; licence limits use to derived numbers | Add Planet to the pipeline now (no thermal band, rerun risk) | Team + Claude Code |
 
 ## 10. AI assistance log
 
