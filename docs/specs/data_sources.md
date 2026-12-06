@@ -1,7 +1,7 @@
 # Data sources: what we have locally and what we can get
 
 Checked live on 2026-12-05 (Earth Engine, Planetary Computer and Planet queried over the Tashkent
-bbox 69.13–69.45 E, 41.20–41.40 N). Linked from [DESIGN.md §3](../DESIGN.md#3-data).
+bbox 69.13–69.45 E, 41.20–41.40 N). Linked from [SYSTEM_DESIGN.md §3](../SYSTEM_DESIGN.md#3-data).
 
 **Status key:** ✅ on our PC · 🟡 quicklook only on PC (PNG, re-fetch as GeoTIFF for analysis) ·
 ☁️ available online, not downloaded · ❌ not available here.

@@ -1,6 +1,6 @@
 """Hotspots: per-scene rule, persistence across dates, Getis-Ord Gi* clusters, stability across years.
 
-Rule (DESIGN.md section 4): in each clear scene a pixel is hot when LST >= city mean + 1 SD of that
+Rule (SYSTEM_DESIGN.md section 4): in each clear scene a pixel is hot when LST >= city mean + 1 SD of that
 scene. A pixel is a persistent hotspot when it is hot in >= 50 % of its clear scenes 2022-2026 and
 has >= 10 such scenes. Patches smaller than 3 Landsat pixels are dropped.
 """

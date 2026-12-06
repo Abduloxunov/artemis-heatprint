@@ -1,4 +1,4 @@
-"""Every parameter of the pipeline in one place. Mirrors docs/DESIGN.md section 5."""
+"""Every parameter of the pipeline in one place. Mirrors docs/SYSTEM_DESIGN.md section 5."""
 from __future__ import annotations
 
 import os

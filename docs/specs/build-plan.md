@@ -21,6 +21,6 @@ Cut order if late: emissivity check → MODIS → New Tashkent scenarios → sna
 spillover, back-test, placebo, held-out scene, receipt.
 
 Ownership: `src/ tests/ config/ assets/` developer 1; `app/` developer 2 (the shell was built by
-developer 1 on 5 Dec because developer 2 had not joined yet); `docs/` (except DESIGN.md) the two
+developer 1 on 5 Dec because developer 2 had not joined yet); `docs/` (except SYSTEM_DESIGN.md) the two
 non-developers. Everyone works on `main` with small commits and
 `git pull --rebase` before every push.

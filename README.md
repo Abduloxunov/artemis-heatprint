@@ -9,7 +9,7 @@ Rules for this file (delete this comment before submitting):
   Write the prose yourselves; headings below are just the 7 required items + run steps.
 - A judge must be able to go from a fresh clone to our outputs/ using ONLY this file.
   Test that on a clean machine/venv before the deadline.
-- Design reasoning lives in docs/DESIGN.md. Keep this file about what, how to run, results.
+- Design reasoning lives in docs/SYSTEM_DESIGN.md. Keep this file about what, how to run, results.
 -->
 
 ## 1. Team
@@ -70,11 +70,11 @@ Expected runtime (clean clone, Windows laptop): install ~5 min, data step ~35 mi
 | Held-out day 2026-07-20 | r = 0.81 with the 2022–2026 anomaly map; hotspot precision 0.70, recall 0.56 (base rate 0.12) | validation.csv |
 | OSM benchmark zones (15 hot, 14 cool) | hot +2.96 °C, cool −4.52 °C; 27 of 29 as expected; 97.1 % of hot–cool pairs ordered | validation.csv, benchmark_zones.csv |
 
-Output files are listed in [docs/DESIGN.md](docs/DESIGN.md#outputs).
+Output files are listed in [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md#7-outputs).
 
 ## 5. Methodology and data sources
 
-Short summary here; full reasoning, parameters and decision log in [docs/DESIGN.md](docs/DESIGN.md).
+Short summary here; full reasoning, parameters and decision log in [docs/SYSTEM_DESIGN.md](docs/SYSTEM_DESIGN.md).
 
 | Data | Source | Date | Licence |
 | --- | --- | --- | --- |
@@ -100,9 +100,9 @@ Short summary here; full reasoning, parameters and decision log in [docs/DESIGN.
 README.md                     how to run + results (this file)
 CLAUDE.md                     working rules for AI-assisted edits
 requirements.txt              Python dependencies
-docs/DESIGN.md                single source of truth: architecture, decisions, parameters
+docs/SYSTEM_DESIGN.md         single source of truth: architecture, decisions, parameters
 docs/specs/                   module specs (build plan, mandatory layers, natural experiments,
-                              receipt engine, web data contract)
+                              receipt engine, web data contract, data sources)
 docs/benchmark_zones.geojson  OSM hot/cool benchmark zones (python -m src.benchmarks)
 assets/                       tashkent_districts.geojson (13 districts, OSM)
 config/scenes_pinned.csv      the Landsat scenes the data step downloads
