@@ -223,6 +223,14 @@ Limitations:
   noisier than large ones.
 - Cut for time: field visits to check sites, emissivity correction, a MODIS cross-check, and
   scenarios for New Tashkent.
+- The app is made for laptop and desktop screens. The mobile UI is not ready yet: we ran out of
+  time.
+
+Future plans:
+
+1. A finished mobile UI, so the map and the Heat Receipt work well on a phone.
+2. The items cut for time above: field visits, emissivity correction, a MODIS cross-check and
+   scenarios for New Tashkent.
 
 ## 7. AI-assisted components (disclosure)
 
