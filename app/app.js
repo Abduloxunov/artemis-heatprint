@@ -560,7 +560,8 @@
         <div id="r-sliders" style="margin-top:8px">${RC.map(k => `<div class="slider-row"><i style="background:${M.classColors[k]}"></i><span>${esc(SHORT[k])}</span>
           <input type="range" min="0" max="100" step="1" data-k="${k}"><b data-v="${k}"></b></div>`).join("")}</div>
         <h3>3 · The receipt</h3>
-        <div id="r-card" class="receipt"></div>`;
+        <div id="r-card" class="receipt"></div>
+        <div id="r-server" hidden></div>`;
       $("#r-new").onclick = () => this.clear();
       $("#r-clear").onclick = () => this.clear();
       $("#r-example").onclick = () => this.example();
@@ -706,6 +707,7 @@
     },
     setSite(ll, cells) {
       this.closed = true;
+      this.siteLL = ll;  // read by server.js (optional server mode)
       this.siteBounds = L.latLngBounds(ll);
       this.sketch.clearLayers();
       this.band.setLatLngs([]);
@@ -816,6 +818,7 @@
         <div class="r-foot">${this.evidence()}</div>
         <div class="barcode"></div><div class="r-id">THANK YOU FOR PLANNING COOLER</div>`;
       $$(".r-alt", el).forEach(r => { r.onclick = () => this.setPreset(r.dataset.p); });
+      document.dispatchEvent(new CustomEvent("hp:receipt"));  // server.js listens (optional server mode)
     },
 
     enter() {
@@ -1204,4 +1207,5 @@
   if (!seen && !startHash) About.open();  // first visit without a deep link: show how it works
   loading.classList.add("done");
   window.HeatPrint = { go, map, screens: SCREENS };  // for the browser console
+  window.HPReceiptScreen = ReceiptScreen;  // for server.js (optional server mode)
 })();

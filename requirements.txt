@@ -32,3 +32,8 @@ shap
 matplotlib
 tqdm
 pytest
+
+# Optional server mode (api/): Heat Receipt API and project register
+fastapi
+uvicorn
+httpx

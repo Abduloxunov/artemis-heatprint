@@ -5,7 +5,7 @@ Decision log in the same commit. README.md explains how to run; this file explai
 the system is and why. Move sections longer than roughly one screen into docs/specs/
 and retain a summary and link here.
 
-Last updated: 2026-12-06 (README prose and slides by Oybek; renamed from DESIGN.md, flowchart in section 2) by the team (with Claude Code).
+Last updated: 2026-12-06 (README prose and slides by Oybek; renamed from DESIGN.md, flowchart, optional server mode and roadmap) by the team (with Claude Code).
 
 **Status: code freeze done.** The team chose HeatPrint on 2026-12-05. Implemented: the data step,
 the mandatory layers, the natural experiments, validation (incl. OSM benchmark zones), the Heat
@@ -78,6 +78,9 @@ flowchart TD
     R --> RC["Heat Receipt<br/>on-site C, neighbours C,<br/>residents, canopy needed"]
   end
   P --> D
+  API["Optional server: api/main.py<br/>REST API + project database<br/>same numbers as the app"]
+  W -.-> API
+  RC -.->|save project| API
 
   classDef batch fill:#fde7d9,stroke:#e8590c,color:#14201c
   classDef live fill:#d9f1f2,stroke:#0a8f99,color:#14201c
@@ -85,8 +88,15 @@ flowchart TD
   class D,G,R,RC,P live
 ```
 
-- No server: the receipt engine runs in the browser from exported coefficients and grids,
+- No server needed: the receipt engine runs in the browser from exported coefficients and grids,
   so the live demo cannot fail on a backend. No AI agent (team decision).
+- Optional server mode (`api/`, spec: [docs/specs/api.md](specs/api.md)): a FastAPI service that
+  serves the same app plus a REST API (`/api/v1`: receipt, prices, spillover, cell lookup) and a
+  project register (SQLite) so other systems can integrate HeatPrint. It reads only the committed
+  `outputs/app/data/*.js`, so it needs no data download; `tests/test_api.py` checks it gives the
+  browser engine's numbers on the real data. The switch is `app/config.js` (`apiUrl: null` on
+  GitHub Pages); the server overrides it, and the app falls back to static mode when the server
+  does not answer, with `?server=off`, or with `HP_API_ENABLED=0`. Docker: `api/Dockerfile`.
 - Code: `src/fetch.py` (data step) → `src/run.py` stages `lst` (lst, indices, landcover) →
   `mandatory` (hotspots, districts, factors, priority) → `experiments` → `validate` → `web`.
   Run once and committed, not part of `src.run`: `python -m src.fetch --districts` (district
@@ -239,7 +249,7 @@ MODIS cross-check (stretch).
 | district_heat_debt.csv | °C·ha implied by each district's 2018–2022 conversions | 4 |
 | validation.csv, validation_sites.csv | back-test, placebos, held-out scene, benchmarks; per-site results | — |
 | benchmark_zones.csv | per OSM benchmark zone: expected hot/cool, area, pixels, mean anomaly, as expected | — |
-| app/ | static web app: Map (layers, district table, factors, priorities, stability), Time machine (yearly anomaly and land cover, event study), Heat Receipt (draw a site, choose a plan), Proof (back-test, placebos, price list, spillover, held-out day, OSM benchmark zones); data in app/data/*.js | 1 |
+| app/ | static web app: Map (layers, district table, factors, priorities, stability), Time machine (yearly anomaly and land cover, event study), Heat Receipt (draw a site, choose a plan), Proof (back-test, placebos, price list, spillover, held-out day, OSM benchmark zones); data in app/data/*.js; config.js (server switch, off) and server.js (project register, server mode only) | 1 |
 
 The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 
@@ -265,6 +275,20 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
   VIIRS) are ~1 km, too coarse for one site; planners approve projects over months. Update path:
   after each summer add the new scenes to `config/scenes_pinned.csv` and rerun (`src.fetch`,
   `src.run`); a scheduled GitHub Action could do this later (not built).
+
+**Roadmap: production architecture (designed, not built).** Built today: the batch pipeline, the
+static app and the optional API with a SQLite project register. Next, in order of value:
+- Ingestion: a scheduled job (GitHub Actions now, Airflow or Prefect at city scale) queries the
+  Planetary Computer STAC after each summer, appends new clear scenes to the pinned list, reruns
+  `src.run` and opens a pull request with the changed outputs for review before they go live.
+- Storage and formats: outputs as Cloud-Optimized GeoTIFFs with a STAC catalog; app layers as
+  vector tiles (PMTiles) instead of JS files; the project register in PostGIS (spatial queries:
+  projects per district, overlap with hotspots and priority areas).
+- Integration: OGC API – Processes wrapper of `/api/v1/receipt` so the permit system can request a
+  receipt per application automatically; API keys and a CDN cache in front of the read-only endpoints.
+- Streaming (Kafka or a message queue) only when there is a stream: street air-temperature
+  sensors or permit events that should trigger receipts. Landsat data arrive every ~8 days, so the
+  satellite pipeline stays batch (see above).
 
 **Open items (to decide, not built):**
 - PlanetScope 3 m (Planet Education and Research access) for research or validation in one area:
@@ -310,6 +334,7 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-06 | Renamed `docs/DESIGN.md` to `docs/SYSTEM_DESIGN.md`; all links updated | The name says what the file is: the system design | keep DESIGN.md | Team + Claude Code |
 | 2026-12-06 | Record PlanetScope and high-resolution maps as open items in section 8 (research and validation only) | Team wants them; no time to build before the deadline; licence limits use to derived numbers | Add Planet to the pipeline now (no thermal band, rerun risk) | Team + Claude Code |
 | 2026-12-06 | Stay batch: yearly rerun after each summer, no real-time feed (section 8) | Landsat revisit ~8 days, price list is multi-year, daily thermal sensors are ~1 km | Real-time LST stream; MODIS/VIIRS daily | Team + Claude Code |
+| 2026-12-06 | Optional server mode: FastAPI API + SQLite project register (`api/`), switch in `app/config.js` (off on Pages), `app/server.js` panel; roadmap in section 8 | Lets other systems integrate the receipt and the city keep a register, without risking the static demo; API reads committed app data so it needs no data download | Making the app depend on a server; PostGIS now (no time to test); Kafka now (no stream to carry) | Team + Claude Code |
 
 ## 10. AI assistance log
 
@@ -325,3 +350,4 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 | 2026-12-05 | `specs/data_sources.md` inventory and live availability checks (GEE, Planetary Computer, Planet) | Claude Code | Team chooses which sources the pipeline uses |
 | 2026-12-06 | Rename to `SYSTEM_DESIGN.md` and link updates across repo | Claude Code | Team asked for the rename |
 | 2026-12-06 | Mermaid flowchart of the pipeline and the live receipt in section 2 (replaces the ASCII sketch) | Claude Code | Team asked for a flowchart in the design file |
+| 2026-12-06 | `api/` (FastAPI service, Dockerfile), `app/config.js`, `app/server.js`, `tests/test_api.py` + `tests/engine_real.js` (API vs browser engine on real data), `docs/specs/api.md`, roadmap; research report on pipeline improvements (kept outside the repo) | Claude Code | Team asked for an API, a database and a server switch with a GitHub Pages fallback; team deploys it on its own server |

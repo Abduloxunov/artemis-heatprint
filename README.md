@@ -91,6 +91,12 @@ The same app is online at <https://abduloxunov.github.io/gis-hackathon/>.
 
 Expected runtime (clean clone, Windows laptop): install ~5 min, data step ~35 min, run ~6 min.
 
+**Optional server mode** (API + project register; spec in [docs/specs/api.md](docs/specs/api.md)):
+
+```bash
+uvicorn api.main:app --port 8000   # app + API at http://localhost:8000, API docs at /docs
+```
+
 ## 4. Results
 
 | Metric | Value | File |
@@ -220,7 +226,7 @@ CLAUDE.md                     working rules for AI-assisted edits
 requirements.txt              Python dependencies
 docs/SYSTEM_DESIGN.md         single source of truth: architecture, decisions, parameters
 docs/specs/                   module specs (build plan, mandatory layers, natural experiments,
-                              receipt engine, web data contract, data sources)
+                              receipt engine, web data contract, data sources, API)
 docs/benchmark_zones.geojson  OSM hot/cool benchmark zones (python -m src.benchmarks)
 docs/HeatPrint_slides.pdf     the pitch deck (10 slides)
 docs/screenshot_receipt.jpg   the screenshot at the top of this file
@@ -231,7 +237,10 @@ src/run.py                    pipeline (python -m src.run): lst, indices, landco
                               districts, factors, priority, experiments, validate, export_web
 src/benchmarks.py             rebuilds the benchmark zones from OSM (not needed to reproduce)
 src/pilot_natural_experiments.py  first pilot, kept for the record
-app/                          static web app source (copied to outputs/app/ by the web stage)
+app/                          static web app source (copied to outputs/app/ by the web stage);
+                              config.js = server switch (off), server.js = project register panel
+api/                          optional server: REST API + project database (uvicorn api.main:app,
+                              Dockerfile for deployment)
 tests/                        pytest checks (python -m pytest -q)
 outputs/                      deliverables (committed), incl. outputs/app/index.html
 .github/workflows/pages.yml   publishes outputs/app/ to GitHub Pages
