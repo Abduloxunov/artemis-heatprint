@@ -1,0 +1,93 @@
+{
+  "type": "Feature",
+  "stac_version": "1.1.0",
+  "stac_extensions": [
+    "https://stac-extensions.github.io/projection/v2.0.0/schema.json"
+  ],
+  "id": "lst_heldout_2026-07-20",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+      [
+        [
+          69.108805,
+          41.14942
+        ],
+        [
+          69.536746,
+          41.148221
+        ],
+        [
+          69.53907,
+          41.431143
+        ],
+        [
+          69.109276,
+          41.432354
+        ],
+        [
+          69.108805,
+          41.14942
+        ]
+      ]
+    ]
+  },
+  "bbox": [
+    69.108805,
+    41.148221,
+    69.53907,
+    41.432354
+  ],
+  "properties": {
+    "title": "Held-out LST 2026-07-20",
+    "description": "The held-out Landsat 9 scene (validation only, never used for fitting), 30 m. LST (deg C) on 2026-07-20, never used for fitting",
+    "gsd": 30.0,
+    "start_datetime": "2026-07-20T00:00:00Z",
+    "end_datetime": "2026-07-20T23:59:59Z",
+    "proj:code": "EPSG:32642",
+    "proj:shape": [
+      1047,
+      1197
+    ],
+    "proj:transform": [
+      30.0,
+      0.0,
+      509130.0,
+      0.0,
+      -30.0,
+      4586760.0
+    ],
+    "datetime": "2026-07-20T00:00:00Z"
+  },
+  "links": [
+    {
+      "rel": "root",
+      "href": "../catalog.json",
+      "type": "application/json",
+      "title": "HeatPrint outputs"
+    },
+    {
+      "rel": "collection",
+      "href": "./collection.json",
+      "type": "application/json",
+      "title": "HeatPrint Tashkent: summer heat rasters"
+    },
+    {
+      "rel": "parent",
+      "href": "./collection.json",
+      "type": "application/json",
+      "title": "HeatPrint Tashkent: summer heat rasters"
+    }
+  ],
+  "assets": {
+    "data": {
+      "href": "../../lst_heldout_2026-07-20.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "title": "Held-out LST 2026-07-20",
+      "roles": [
+        "data"
+      ]
+    }
+  },
+  "collection": "heatprint-tashkent"
+}

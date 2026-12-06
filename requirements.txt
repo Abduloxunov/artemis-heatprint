@@ -28,6 +28,9 @@ scikit-learn
 lightgbm
 shap
 
+# STAC catalog of outputs (src/publish.py)
+pystac
+
 # Plots, utilities, tests
 matplotlib
 tqdm
@@ -37,3 +40,4 @@ pytest
 fastapi
 uvicorn
 httpx
+psycopg[binary]

@@ -97,6 +97,16 @@ Expected runtime (clean clone, Windows laptop): install ~5 min, data step ~35 mi
 uvicorn api.main:app --port 8000   # app + API at http://localhost:8000, API docs at /docs
 ```
 
+```bash
+docker compose up -d --build       # same with a PostGIS database, on a server
+```
+
+**Yearly update** (new summer scenes; also runs as a GitHub Action every 15 September):
+
+```bash
+python -m src.ingest --dry-run     # list new scenes; without --dry-run it appends them, then fetch + run
+```
+
 ## 4. Results
 
 | Metric | Value | File |
@@ -234,15 +244,19 @@ assets/                       tashkent_districts.geojson (13 districts, OSM)
 config/scenes_pinned.csv      the Landsat scenes the data step downloads
 src/fetch.py                  data step (python -m src.fetch)
 src/run.py                    pipeline (python -m src.run): lst, indices, landcover, hotspots,
-                              districts, factors, priority, experiments, validate, export_web
+                              districts, factors, priority, experiments, validate, export_web, publish
+src/publish.py                Cloud-Optimized GeoTIFFs + STAC catalog (last stage of src.run)
+src/ingest.py                 yearly ingestion: appends new scenes to config/scenes_pinned.csv
 src/benchmarks.py             rebuilds the benchmark zones from OSM (not needed to reproduce)
 src/pilot_natural_experiments.py  first pilot, kept for the record
 app/                          static web app source (copied to outputs/app/ by the web stage);
                               config.js = server switch (off), server.js = project register panel
-api/                          optional server: REST API + project database (uvicorn api.main:app,
-                              Dockerfile for deployment)
+api/                          optional server: REST + OGC API, project database (SQLite or PostGIS,
+                              api/db/schema.sql), Dockerfile
+docker-compose.yml            PostGIS + API on a server
 tests/                        pytest checks (python -m pytest -q)
-outputs/                      deliverables (committed), incl. outputs/app/index.html
+outputs/                      deliverables (committed), incl. outputs/app/index.html, outputs/stac/
 .github/workflows/pages.yml   publishes outputs/app/ to GitHub Pages
+.github/workflows/ingest.yml  yearly ingestion, opens a pull request with the new results
 data/                         input data (NOT committed; see Quick start)
 ```

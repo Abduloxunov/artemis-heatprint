@@ -1,6 +1,7 @@
 """Every parameter of the pipeline in one place. Mirrors docs/SYSTEM_DESIGN.md section 5."""
 from __future__ import annotations
 
+import csv
 import os
 from pathlib import Path
 
@@ -42,7 +43,19 @@ DISTRICT_RELATIONS = {
 # Landsat 8/9 Collection 2 Level-2 (Planetary Computer collection "landsat-c2-l2")
 WRS_PATH, WRS_ROW = "154", "031"
 SUMMER_MONTHS = (6, 7, 8)
-YEARS = tuple(range(2014, 2027))
+FIRST_YEAR, BASE_LAST_YEAR = 2014, 2026
+
+
+def _last_pinned_year() -> int:
+    """Latest summer in the pinned scene list, so a summer added by src.ingest is fetched and run."""
+    try:
+        with open(SCENES_PINNED, encoding="utf-8") as f:
+            return max([BASE_LAST_YEAR, *(int(r["date"][:4]) for r in csv.DictReader(f))])
+    except (OSError, KeyError, ValueError):
+        return BASE_LAST_YEAR
+
+
+YEARS = tuple(range(FIRST_YEAR, _last_pinned_year() + 1))
 MAX_SCENE_CLOUD = 20  # scene-level filter; pixel-level QA does the rest
 MIN_VALID_FRACTION = 0.6  # share of city pixels that must be clear for a scene to be used
 HELD_OUT_DATE = "2026-07-20"  # Landsat 9, day after the 44.3 C heatwave: never used for fitting

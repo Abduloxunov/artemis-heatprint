@@ -4,7 +4,8 @@
     python -m src.run --stage mandatory   # one stage (earlier stages must have run once)
 
 Stages: lst (LST, indices, land cover) -> mandatory (hotspots, districts, factors, priority)
--> experiments (heat price list, spillover) -> validate -> web (static app in outputs/app/).
+-> experiments (heat price list, spillover) -> validate -> web (static app in outputs/app/)
+-> publish (outputs/*.tif as Cloud-Optimized GeoTIFFs + STAC catalog in outputs/stac/).
 """
 from __future__ import annotations
 
@@ -24,6 +25,7 @@ STAGES = {
     "experiments": ["experiments"],
     "validate": ["validate"],
     "web": ["export_web"],
+    "publish": ["publish"],  # COGs + STAC catalog of outputs/
 }
 
 

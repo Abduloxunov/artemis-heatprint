@@ -71,6 +71,9 @@ flowchart TD
   E --> O
   V --> O
   W --> P
+  PB["7 Publish stage<br/>COG + STAC catalog"]
+  W --> PB --> O
+  ING["Yearly ingest, 15 Sep<br/>src.ingest + GitHub Action<br/>PR for review"] -.-> F
 
   subgraph LIVE["Browser, live: engine.js"]
     D["User draws a site, picks a plan"] --> G["Grid lookup<br/>90 m cells and classes"]
@@ -78,13 +81,13 @@ flowchart TD
     R --> RC["Heat Receipt<br/>on-site C, neighbours C,<br/>residents, canopy needed"]
   end
   P --> D
-  API["Optional server: api/main.py<br/>REST API + project database<br/>same numbers as the app"]
+  API["Optional server: api/<br/>REST + OGC API, PostGIS or SQLite<br/>same numbers as the app"]
   W -.-> API
   RC -.->|save project| API
 
   classDef batch fill:#fde7d9,stroke:#e8590c,color:#14201c
   classDef live fill:#d9f1f2,stroke:#0a8f99,color:#14201c
-  class F,T,M,E,V,W batch
+  class F,T,M,E,V,W,PB batch
   class D,G,R,RC,P live
 ```
 
@@ -98,7 +101,11 @@ flowchart TD
   GitHub Pages); the server overrides it, and the app falls back to static mode when the server
   does not answer, with `?server=off`, or with `HP_API_ENABLED=0`. Docker: `api/Dockerfile`.
 - Code: `src/fetch.py` (data step) → `src/run.py` stages `lst` (lst, indices, landcover) →
-  `mandatory` (hotspots, districts, factors, priority) → `experiments` → `validate` → `web`.
+  `mandatory` (hotspots, districts, factors, priority) → `experiments` → `validate` → `web` →
+  `publish` (`src/publish.py`: every `outputs/*.tif` rewritten in place as a Cloud-Optimized GeoTIFF,
+  512 tiles, DEFLATE, overviews, pixel values checked identical before replacing; a self-contained
+  STAC 1.1 catalog in `outputs/stac/`, collection `heatprint-tashkent`, one item per raster with
+  projection fields and its dates). Yearly ingestion: `src/ingest.py` (below, section 8).
   Run once and committed, not part of `src.run`: `python -m src.fetch --districts` (district
   polygons) and `python -m src.benchmarks` (benchmark zones), both from OSM.
   `src/pilot_natural_experiments.py` is the original pilot, kept for the record.
@@ -185,7 +192,7 @@ All values live in `src/config.py`; this table must match it.
 | Setting | Value |
 |---|---|
 | Extent / grids | 13 districts + 1 km, EPSG:32642, snapped to 90 m; 30 / 10 / 90 m |
-| Scenes | L8/9 C2 L2, 154/031, Jun–Aug 2014–2026, scene cloud < 20 %, ≥ 60 % clear city pixels |
+| Scenes | L8/9 C2 L2, 154/031, Jun–Aug 2014–2026 (`YEARS` runs to the latest summer in `config/scenes_pinned.csv`), scene cloud < 20 %, ≥ 60 % clear city pixels |
 | Mask | QA_PIXEL bits 0–5; ST_QA > 5 K |
 | Held-out scene | 2026-07-20 |
 | Hotspot | LST ≥ mean + 1 SD per scene; persistent ≥ 50 % of ≥ 10 clear scenes 2022–2026; ≥ 3 pixels |
@@ -251,6 +258,8 @@ MODIS cross-check (stretch).
 | benchmark_zones.csv | per OSM benchmark zone: expected hot/cool, area, pixels, mean anomaly, as expected | — |
 | app/ | static web app: Map (layers, district table, factors, priorities, stability), Time machine (yearly anomaly and land cover, event study), Heat Receipt (draw a site, choose a plan), Proof (back-test, placebos, price list, spillover, held-out day, OSM benchmark zones); data in app/data/*.js; config.js (server switch, off) and server.js (project register, server mode only) | 1 |
 
+| stac/ | STAC catalog of the rasters above (all Cloud-Optimized GeoTIFFs): catalog.json → heatprint-tashkent collection → one item per tif | 8 |
+
 The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
 
 ## 8. Limitations and scope decisions
@@ -273,19 +282,33 @@ The whole pipeline (item 8) is `python -m src.fetch` then `python -m src.run`.
   Landsat passes about every 8 days (L8 + L9) and only clear summer scenes count; the price list
   compares 2014–17 with 2024–26, so it barely moves day to day; daily thermal sensors (MODIS,
   VIIRS) are ~1 km, too coarse for one site; planners approve projects over months. Update path:
-  after each summer add the new scenes to `config/scenes_pinned.csv` and rerun (`src.fetch`,
-  `src.run`); a scheduled GitHub Action could do this later (not built).
+  after each summer `python -m src.ingest` appends the new scenes to `config/scenes_pinned.csv` and
+  the pipeline reruns (`src.fetch`, `src.run`); `.github/workflows/ingest.yml` does this every
+  15 September (and on demand) and opens a pull request for the team (see Roadmap).
 
-**Roadmap: production architecture (designed, not built).** Built today: the batch pipeline, the
-static app and the optional API with a SQLite project register. Next, in order of value:
-- Ingestion: a scheduled job (GitHub Actions now, Airflow or Prefect at city scale) queries the
-  Planetary Computer STAC after each summer, appends new clear scenes to the pinned list, reruns
-  `src.run` and opens a pull request with the changed outputs for review before they go live.
-- Storage and formats: outputs as Cloud-Optimized GeoTIFFs with a STAC catalog; app layers as
-  vector tiles (PMTiles) instead of JS files; the project register in PostGIS (spatial queries:
-  projects per district, overlap with hotspots and priority areas).
-- Integration: OGC API – Processes wrapper of `/api/v1/receipt` so the permit system can request a
-  receipt per application automatically; API keys and a CDN cache in front of the read-only endpoints.
+**Production architecture: built and next.**
+
+Built (in the repo, tested here):
+- Ingestion: `python -m src.ingest [--dry-run]` queries the Planetary Computer STAC with the same
+  filter as the data step and appends only new scene ids to `config/scenes_pinned.csv`; existing rows
+  are never changed or reordered, so earlier results stay reproducible. `.github/workflows/ingest.yml`
+  runs it every 15 September and on demand; if there are new scenes it reruns `src.fetch`, `src.run`
+  and the tests and opens a pull request (`ingest/<date>`) with the pin and `outputs/` for review.
+  Pages deploys only after a merge to main; a guard fails the job if `data/` or Planet files are
+  staged. The analysis windows (`AFTER_YEARS`, `RECENT_YEARS`, `MAP_YEARS`) stay fixed until the team
+  moves them. Tested with a mocked catalog (`tests/test_ingest.py`); the live STAC was not reachable
+  from the build sandbox, and the workflow has not run on GitHub yet (it needs "Allow GitHub Actions
+  to create pull requests" in the repo settings).
+- Formats: Cloud-Optimized GeoTIFFs and a STAC catalog (`publish` stage, above): any STAC client,
+  QGIS or GDAL can read the rasters by HTTP range requests.
+- Database: PostGIS project register (`api/db/schema.sql`, `api/store.py`, `docker-compose.yml`):
+  projects, districts, hotspots, priority areas, overlap views; SQLite stays the default.
+- Integration: REST API and OGC API – Features (projects, districts, hotspots, priority areas) and
+  – Processes (`heat-receipt`), spec [docs/specs/api.md](specs/api.md).
+
+Next (designed, not built):
+- Orchestration with Airflow or Prefect at city scale; app layers as vector tiles (PMTiles) instead
+  of JS files; API keys, a reverse proxy with access control, and a CDN cache for read-only endpoints.
 - Streaming (Kafka or a message queue) only when there is a stream: street air-temperature
   sensors or permit events that should trigger receipts. Landsat data arrive every ~8 days, so the
   satellite pipeline stays batch (see above).
@@ -335,6 +358,10 @@ static app and the optional API with a SQLite project register. Next, in order o
 | 2026-12-06 | Record PlanetScope and high-resolution maps as open items in section 8 (research and validation only) | Team wants them; no time to build before the deadline; licence limits use to derived numbers | Add Planet to the pipeline now (no thermal band, rerun risk) | Team + Claude Code |
 | 2026-12-06 | Stay batch: yearly rerun after each summer, no real-time feed (section 8) | Landsat revisit ~8 days, price list is multi-year, daily thermal sensors are ~1 km | Real-time LST stream; MODIS/VIIRS daily | Team + Claude Code |
 | 2026-12-06 | Optional server mode: FastAPI API + SQLite project register (`api/`), switch in `app/config.js` (off on Pages), `app/server.js` panel; roadmap in section 8 | Lets other systems integrate the receipt and the city keep a register, without risking the static demo; API reads committed app data so it needs no data download | Making the app depend on a server; PostGIS now (no time to test); Kafka now (no stream to carry) | Team + Claude Code |
+| 2026-12-06 | PostGIS project register (schema `heatprint`, reference layers, overlap views) behind `HP_DATABASE_URL`; SQLite stays the default; docker-compose for PostGIS + API | The team will run it on its own server; spatial queries (overlap with hotspots) need PostGIS; SQLite keeps the one-container option | PostGIS only (heavier fallback) | Team + Claude Code |
+| 2026-12-06 | OGC API – Features and – Processes on the API (`/ogc`) | GIS software and city systems connect without custom code | WFS 2.0 / WPS (older XML standards) | Team + Claude Code |
+| 2026-12-06 | New `publish` stage: rasters as Cloud-Optimized GeoTIFFs (values verified identical) + STAC catalog in `outputs/stac/` | Standard, cloud-readable outputs; rasters grow ~34 % (overviews), acceptable for the repo | Plain GeoTIFFs; COGs without overviews | Team + Claude Code |
+| 2026-12-06 | Yearly ingestion (`src/ingest.py`, `.github/workflows/ingest.yml`): append-only scene pin, rerun, pull request for review; `YEARS` extends to the latest pinned summer, analysis windows fixed | Keeps results reproducible and reviewed while the city gets new summers | Re-pinning from scratch (changes old results); auto-merge to main | Team + Claude Code |
 
 ## 10. AI assistance log
 
@@ -351,3 +378,4 @@ static app and the optional API with a SQLite project register. Next, in order o
 | 2026-12-06 | Rename to `SYSTEM_DESIGN.md` and link updates across repo | Claude Code | Team asked for the rename |
 | 2026-12-06 | Mermaid flowchart of the pipeline and the live receipt in section 2 (replaces the ASCII sketch) | Claude Code | Team asked for a flowchart in the design file |
 | 2026-12-06 | `api/` (FastAPI service, Dockerfile), `app/config.js`, `app/server.js`, `tests/test_api.py` + `tests/engine_real.js` (API vs browser engine on real data), `docs/specs/api.md`, roadmap; research report on pipeline improvements (kept outside the repo) | Claude Code | Team asked for an API, a database and a server switch with a GitHub Pages fallback; team deploys it on its own server |
+| 2026-12-06 | PostGIS store and schema, OGC API, docker-compose (`api/`), COG + STAC `publish` stage (`src/publish.py`, `tests/test_publish.py`), yearly ingestion (`src/ingest.py`, `src/stac.py` append, `src/config.py` YEARS, `.github/workflows/ingest.yml`, `tests/test_ingest.py`) | Claude Code | Team asked for ingestion, COG, OGC API and PostGIS in the code; team deploys and tests on its server |
